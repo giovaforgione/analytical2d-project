@@ -109,7 +109,14 @@ def task2():
     print(conv.to_string())
 
 
-TASKS = {"1": task1, "2": task2}
+def task3():
+    """Computational cost table."""
+    cost = study.cost_table()
+    cost.to_csv(RES / "computational_cost.csv", index=False)
+    print(cost.to_string())
+
+
+TASKS = {"1": task1, "2": task2, "3": task3}
 
 
 def main(argv):

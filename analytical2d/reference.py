@@ -158,3 +158,16 @@ def source_history(p: Test13 = TEST13, folder: Path | None = None) -> pd.DataFra
         q_comp=p.eps_b * g(s["P"]), T_wall=s["T_edge"].to_numpy(),
         T_centre=s["T_center"].to_numpy(), T_mean=s["T_avg_cyl"].to_numpy(),
         T_steel=s["T_wall"].to_numpy(), P=s["P"].to_numpy()))
+
+
+def julia_timing(folder: Path | None = None) -> dict:
+    """Run times reported in extra/t13_base/meta.txt (``timing_s=...``, ``n_r=...``)."""
+    txt = ((folder or outputs_dir()) / "extra" / "t13_base" / "meta.txt").read_text()
+    out = {}
+    m = re.search(r"timing_s=([\d.,]+)", txt)
+    if m:
+        out["timing_s"] = [float(v) for v in m.group(1).split(",")]
+    m = re.search(r"n_r=(\d+)", txt)
+    if m:
+        out["n_r"] = int(m.group(1))
+    return out

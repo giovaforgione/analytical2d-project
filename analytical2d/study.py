@@ -324,3 +324,63 @@ def transient_convergence(p: Test13 = TEST13, LD=1.0, grids=((25, 50), (50, 100)
         if T.size >= 3 and T[-2] != T[-1]:      # from the three finest levels
             df.loc[m, "observed_order"] = np.log2(abs((T[-3] - T[-2]) / (T[-2] - T[-1])))
     return df
+
+
+# ---------------------------------------------------------------- phase 1b, task 3
+def _median_time(fn, repeats):
+    import time
+    ts = []
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        fn()
+        ts.append(time.perf_counter() - t0)
+    return float(np.median(ts)), float(np.min(ts))
+
+
+def cost_table(p: Test13 = TEST13, repeats=7) -> pd.DataFrame:
+    """Wall-clock time (median of repeats, time.perf_counter) of each solver, Test 13 geometry.
+
+    Series: eigenvalues + coefficients + T(0, L/2) and the full field on 81 x 241 points.
+    FD: assembly + sparse direct solve. Transient: 0-1042 s, dt = 1 s, CN, LU once.
+    Julia: times written by the Julia run in extra/t13_base/meta.txt (601 radial nodes):
+    @elapsed of the IDA solve of each stage (charge, dormant, discharge; cycle_runner.jl).
+    The first stage of a fresh Julia session may include JIT compilation.
+    """
+    from . import transient
+    xi, eta = np.linspace(0, 1, 81), np.linspace(0, 1, 241)
+    _, src = _julia_sources(p)
+    cases = [
+        ("Model A series, point T(0,L/2)", "N = 400",
+         lambda: series.model_A(p.eps, 400).theta(0.0, 0.5)),
+        ("Model A series, field 81x241", "N = 400",
+         lambda: series.model_A(p.eps, 400).theta(xi, eta)),
+        ("Model B series, point T(0,L/2)", f"N = {N_TERMS}",
+         lambda: series.model_B(p.eps, p.Bi_r, p.Bi_L, N_TERMS).theta(0.0, 0.5)),
+        ("Model B series, field 81x241", f"N = {N_TERMS}",
+         lambda: series.model_B(p.eps, p.Bi_r, p.Bi_L, N_TERMS).theta(xi, eta)),
+        ("Steady FD (model B)", "200 x 400 cells",
+         lambda: fd.solve(p.eps, p.Bi_r, p.Bi_L, 200, 400)),
+        ("Transient FD 2D (model B), 0-1042 s", "50 x 100 cells, dt = 1 s",
+         lambda: transient.run(p, p.Bi_r, p.Bi_L, src, Nr=50, Nz=100, dt=1.0)),
+        ("Transient FD 1D (Robin), 0-1042 s", "100 cells, dt = 1 s",
+         lambda: transient.run(p, p.Bi_r, 0.0, src, Nr=100, Nz=2, dt=1.0)),
+    ]
+    rows = []
+    for name, res, fn in cases:
+        fn()                                                 # warm-up (imports, caches)
+        rep = repeats if "Transient" not in name and "FD" not in name else max(3, repeats // 2)
+        med, mn = _median_time(fn, rep)
+        rows.append(dict(method=name, resolution=res, repeats=rep, median_s=med, min_s=mn))
+    jt = reference.julia_timing()
+    if "timing_s" in jt:
+        rows.append(dict(method="HydrogenAdsorption.jl, charge 0-1042 s (IDA, meta.txt)",
+                         resolution=f"{jt.get('n_r', '?')} radial nodes", repeats=1,
+                         median_s=jt["timing_s"][0], min_s=np.nan))
+        rows.append(dict(method="HydrogenAdsorption.jl, full cycle charge+dormant+discharge",
+                         resolution=f"{jt.get('n_r', '?')} radial nodes", repeats=1,
+                         median_s=sum(jt["timing_s"]), min_s=np.nan))
+    rows.append(dict(method="Conradie et al. (literature), per cycle", resolution="601 nodes",
+                     repeats=np.nan, median_s=48.0, min_s=np.nan))
+    df = pd.DataFrame(rows)
+    df["speed_ratio_vs_julia_charge"] = df["median_s"] / (jt.get("timing_s", [np.nan])[0])
+    return df

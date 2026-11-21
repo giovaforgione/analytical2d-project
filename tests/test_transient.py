@@ -70,3 +70,18 @@ def test_model_A_tracks_julia_wall_temperature():
     r = tr.run(TEST13, np.inf, np.inf, tr.Sources.from_history(h), Nr=20, Nz=40, dt=2.0)
     assert r.T_wall_mid[-1] == pytest.approx(h.T_wall.iloc[-1], abs=1e-9)
     assert r.energy_rel_err < 1e-10
+
+
+@julia
+def test_julia_timing_parsed():
+    jt = ref.julia_timing()
+    assert jt["n_r"] == 601 and len(jt["timing_s"]) == 3 and all(v > 0 for v in jt["timing_s"])
+
+
+@julia
+def test_cost_table_runs():
+    from analytical2d import study
+    df = study.cost_table(repeats=1)
+    assert (df["median_s"] > 0).all()
+    series_t = df[df.method.str.contains("series")]["median_s"]
+    assert series_t.max() < df[df.method.str.contains("Steady FD")]["median_s"].iloc[0]
