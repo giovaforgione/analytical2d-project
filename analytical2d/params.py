@@ -73,6 +73,15 @@ class Test13:
         return self.L / (2 * self.R)
 
     @property
+    def Pi(self) -> float:
+        """Inlet-enthalpy number (mdot/V) cpg R^2/keff (0.61 for Test 13), option H3."""
+        return self.mdot / self.V * self.cpg * self.R ** 2 / self.keff
+
+    def theta_H2(self, q_ref: float, T_ref: float) -> float:
+        """Dimensionless inlet temperature keff (T_H2 - T_ref)/(q_ref R^2)."""
+        return self.keff * (self.T_H2 - T_ref) / (q_ref * self.R ** 2)
+
+    @property
     def m_s(self) -> float:
         """Adsorbent mass rho_s (1-eps_b) V."""
         return self.rho_s * (1 - self.eps_b) * self.V

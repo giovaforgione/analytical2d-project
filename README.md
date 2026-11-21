@@ -7,6 +7,7 @@ against a finite-volume solver and compared with the 1D reference code
 
 - Model A: imposed wall temperature, uniform source (closed-form single series).
 - Model B: Robin walls (Bi_r, Bi_L), general radial source s(ξ).
+- Options: inlet-enthalpy term (H3, number Π) and accumulation correction q − [ρc]eff dT̄/dt.
 - Derivation: `docs/model_2D_derivation.tex`; report draft: `docs/main.tex`.
 
 ## Install
@@ -30,6 +31,7 @@ if they are not found.
 
 ```
 python scripts/make_phase1_results.py
+python scripts/make_phase1b_results.py        # or e.g. ... 1 2  for selected tasks
 ```
 
 writes the tables to `results/*.csv` and the figures to `figures/*.pdf` (+ `.png`).

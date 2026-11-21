@@ -14,11 +14,17 @@ Model A is Bi_r = Bi_L = inf (pass ``np.inf``). Phi_n is written in the stable f
     Phi_bar = 1 - 2 c (1-E)/a
 
 which never evaluates cosh/sinh of large arguments.
+
+Optional inlet-enthalpy term (H3, g = 1): the PDE gains -Pi Theta on the left and
+-Pi Theta_H2 on the right, Pi = (mdot/V) cpg R^2/keff. The radial eigenvalues are unchanged;
+each mode uses lambda_n = mu_n^2 + Pi, coefficient (s_n + Pi Theta_H2 c_n)/lambda_n with
+c_n the projection of 1, and a_n = sqrt(lambda_n)/eps inside Phi_n. Pi = 0 gives the
+original problem.
 """
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.special import j0, j1
+from scipy.special import i0, i1, j0, j1
 
 from . import eigen
 
@@ -82,22 +88,26 @@ class Solution:
     Bi_L: float
     N: int = 100
     shat: np.ndarray | None = None          # None -> uniform source
+    Pi: float = 0.0                         # inlet-enthalpy number (H3); 0 -> off
+    theta_H2: float = 0.0                   # keff (T_H2 - T_ref)/(q_ref R^2)
     mu: np.ndarray = field(init=False)
     a: np.ndarray = field(init=False)
 
     def __post_init__(self):
         self.mu = eigen.eigenvalues(self.Bi_r, self.N)
-        self.a = self.mu / self.eps
+        self.lam = self.mu ** 2 + self.Pi
+        self.a = np.sqrt(self.lam) / self.eps
         if self.shat is None:
             self.shat = shat_uniform(self.mu)
         self.shat = np.asarray(self.shat, float)[: self.N]
-        self.coef = self.shat / self.mu ** 2
+        self.coef = (self.shat + self.Pi * self.theta_H2 * shat_uniform(self.mu)) / self.lam
 
     @classmethod
-    def from_source(cls, eps, Bi_r, Bi_L, xi, s, N=100):
+    def from_source(cls, eps, Bi_r, Bi_L, xi, s, N=100, Pi=0.0, theta_H2=0.0):
         """Series for an arbitrary radial source s(xi) given on a fine grid ``xi``."""
         mu = eigen.eigenvalues(Bi_r, N)
-        return cls(eps, Bi_r, Bi_L, N, shat=shat_projection(mu, xi, s))
+        return cls(eps, Bi_r, Bi_L, N, shat=shat_projection(mu, xi, s), Pi=Pi,
+                   theta_H2=theta_H2)
 
     # --- field and derived quantities (arrays: rows = eta, columns = xi)
     def _J0(self, xi):
@@ -135,6 +145,7 @@ class Solution:
         lateral = -int_0^1 dTheta/dxi(1,eta) deta
         caps    = -eps^2 int_0^1 xi [dTheta/deta(xi,1) - dTheta/deta(xi,0)] dxi
         gen     = int_0^1 xi s dxi   (1/2 for s = 1; else pass the grid xi and s)
+                  + Pi int_0^1 int_0^1 xi (Theta_H2 - Theta) dxi deta   (inlet term, H3)
         Derivatives are summed term by term and integrated by trapezoid on grids
         clustered at the walls, so the residual measures truncation + quadrature error.
         """
@@ -145,24 +156,33 @@ class Solution:
         d = self.dtheta_deta(xq, np.array([0.0, 1.0]))
         caps = -self.eps ** 2 * np.trapezoid(xq * (d[1] - d[0]), xq)
         gen = 0.5 if s is None else float(np.trapezoid(np.asarray(xi) * s, xi))
+        gen += self.Pi * 0.5 * (self.theta_H2 - self.theta_volume_mean())
         return dict(lateral=lateral, caps=caps, gen=gen, rel_err=(lateral + caps - gen) / gen)
 
 
 # ---------------------------------------------------------------- convenience
-def model_A(eps, N=100):
-    """Imposed wall temperature on all walls, uniform source."""
-    return Solution(eps, np.inf, np.inf, N)
+def model_A(eps, N=100, Pi=0.0, theta_H2=0.0):
+    """Imposed wall temperature on all walls, uniform source (optional H3 term)."""
+    return Solution(eps, np.inf, np.inf, N, Pi=Pi, theta_H2=theta_H2)
 
 
-def model_B(eps, Bi_r, Bi_L, N=100):
-    """Robin walls, uniform source."""
-    return Solution(eps, Bi_r, Bi_L, N)
+def model_B(eps, Bi_r, Bi_L, N=100, Pi=0.0, theta_H2=0.0):
+    """Robin walls, uniform source (optional H3 term)."""
+    return Solution(eps, Bi_r, Bi_L, N, Pi=Pi, theta_H2=theta_H2)
 
 
-def theta_infinite_cylinder(xi, Bi_r=np.inf):
-    """1D steady profile (1 - xi^2)/4 + 1/(2 Bi_r)."""
+def theta_infinite_cylinder(xi, Bi_r=np.inf, Pi=0.0, theta_H2=0.0):
+    """1D steady profile, uniform source.
+
+    Pi = 0: (1 - xi^2)/4 + 1/(2 Bi_r).
+    Pi > 0 (H3): (S/Pi) [1 - I0(m xi)/(I0(m) + m I1(m)/Bi_r)], m = sqrt(Pi), S = 1 + Pi Theta_H2.
+    """
     xi = np.asarray(xi, float)
-    return (1 - xi ** 2) / 4 + (0.0 if np.isinf(Bi_r) else 1 / (2 * Bi_r))
+    if Pi == 0:
+        return (1 - xi ** 2) / 4 + (0.0 if np.isinf(Bi_r) else 1 / (2 * Bi_r))
+    m = np.sqrt(Pi)
+    den = i0(m) + (0.0 if np.isinf(Bi_r) else m * i1(m) / Bi_r)
+    return (1 + Pi * theta_H2) / Pi * (1 - i0(m * xi) / den)
 
 
 def temperature(sol: Solution, r, z, R, L, q_ref, keff, T_ref):

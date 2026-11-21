@@ -144,3 +144,69 @@ def field_map(p: Test13, LD: float, q: float, nr=81, nz=241):
     r = np.linspace(0, pp.R, nr)
     z = np.linspace(0, pp.L, nz)
     return r, z, series.temperature(sol, r, z, pp.R, pp.L, q, pp.keff, pp.T_inf)
+
+
+# ---------------------------------------------------------------- phase 1b, task 1
+def h3_accumulation_table(p: Test13 = TEST13, N: int = 400) -> pd.DataFrame:
+    """Mid-plane T(0), T(R) of models A and B for H3 (inlet enthalpy) on/off x accumulation on/off.
+
+    Accumulation on: q -> q - [rho c]eff dT_mean/dt at t*. H3 on: Pi = (mdot/V) cpg R^2/keff
+    with T_H2 relative to the model's reference temperature (T_w for A, T_inf for B).
+    Also reports the 1D closed form of model A (infinite cylinder) and the Julia values.
+    """
+    st = reference.reference_state(p)
+    dT_j = st.T_centre - st.T_bed_wall
+    rows = []
+    for model, Tref, Bir, BiL in [("A", st.T_bed_wall, INF, INF), ("B", p.T_inf, p.Bi_r, p.Bi_L)]:
+        for acc in (False, True):
+            q = st.q_net if acc else st.q_total
+            for h3 in (False, True):
+                Pi = p.Pi if h3 else 0.0
+                thH2 = p.theta_H2(q, Tref) if h3 else 0.0
+                sol = series.Solution(p.eps, Bir, BiL, N, Pi=Pi, theta_H2=thH2)
+                th0, th1 = sol.theta(np.array([0.0, 1.0]), 0.5)
+                sc = dT_scale(p, q)
+                th1D = series.theta_infinite_cylinder(np.array([0.0, 1.0]), Bir, Pi, thH2)
+                rows.append(dict(
+                    model=model, H3=h3, accumulation=acc, q_W_m3=q, Pi=Pi, theta_H2=thH2,
+                    T_axis=Tref + sc * th0, T_wall=Tref + sc * th1,
+                    dT_axis_wall=sc * (th0 - th1), dT_axis_wall_1D=sc * (th1D[0] - th1D[1]),
+                    err_vs_julia_K=sc * (th0 - th1) - dT_j,
+                    rel_err_vs_julia=(sc * (th0 - th1) - dT_j) / dT_j))
+    df = pd.DataFrame(rows)
+    df.attrs["julia"] = dict(T_axis=st.T_centre, T_wall=st.T_bed_wall, dT=dT_j)
+    return df
+
+
+def h3_closed_form(p: Test13 = TEST13, accumulation: bool = False, T_ref: float | None = None):
+    """Model A, infinite cylinder, H3 on: theta(0) = q_eff/(keff m^2) (1 - 1/I0(mR)), K."""
+    from scipy.special import i0
+    st = reference.reference_state(p)
+    T_w = st.T_bed_wall if T_ref is None else T_ref
+    q = st.q_net if accumulation else st.q_total
+    m2 = p.mdot / p.V * p.cpg / p.keff
+    q_eff = q + p.mdot / p.V * p.cpg * (p.T_H2 - T_w)
+    return q_eff / (p.keff * m2) * (1 - 1 / i0(np.sqrt(m2) * p.R))
+
+
+def h3_fd_check(p: Test13 = TEST13, cases=None, Nr=200, Nz=400) -> pd.DataFrame:
+    """Series vs FD with the inlet term (Pi, Theta_H2 of Test 13) for models A and B."""
+    st = reference.reference_state(p)
+    cases = cases or [("A", 1.0, INF, INF), ("A", p.LD, INF, INF),
+                      ("B", 1.0, p.Bi_r, 2.0), ("B", p.LD, p.Bi_r, p.Bi_L)]
+    rows = []
+    for model, LD, Bir, BiL in cases:
+        Tref = st.T_bed_wall if model == "A" else p.T_inf
+        thH2 = p.theta_H2(st.q_total, Tref)
+        eps = eps_from_LD(LD)
+        sol = series.Solution(eps, Bir, BiL, 400, Pi=p.Pi, theta_H2=thH2)
+        f = fd.solve(eps, Bir, BiL, Nr, Nz, Pi=p.Pi, theta_H2=thH2)
+        th = sol.theta(f.xi, f.eta)
+        jm = f.eta.size // 2
+        rows.append(dict(model=model, LD=LD, Bi_r=Bir, Bi_L=BiL, Pi=p.Pi, theta_H2=thH2,
+                         theta_series_axis_mid=th[jm, 0], theta_fd_axis_mid=f.theta[jm, 0],
+                         rel_err_axis_mid=(th[jm, 0] - f.theta[jm, 0]) / f.theta[jm, 0],
+                         max_err_over_max=np.max(np.abs(th - f.theta)) / f.theta.max(),
+                         series_energy_rel_err=sol.energy_balance()["rel_err"],
+                         fd_energy_rel_err=f.energy_balance()["rel_err"]))
+    return pd.DataFrame(rows)

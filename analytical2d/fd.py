@@ -4,6 +4,7 @@ Cell-centred grid with Nr x Nz cells on [0,1] x [0,1] and second-order central f
 Wall conditions use ghost cells: the Robin condition dTheta/dn = -Bi Theta on a face
 gives ghost = g * Theta_P with g = (1 - Bi h/2)/(1 + Bi h/2)
 (g = -1 for Bi = inf, i.e. Theta = 0 on the face; g = 1 for Bi = 0, adiabatic).
+Optional inlet-enthalpy term (H3): -Pi Theta on the left, -Pi Theta_H2 on the right.
 """
 from dataclasses import dataclass
 
@@ -27,6 +28,8 @@ class FDSolution:
     Bi_r: float
     Bi_L: float
     s: np.ndarray            # source on the xi cell centres
+    Pi: float = 0.0
+    theta_H2: float = 0.0
 
     def energy_balance(self):
         """Discrete lateral + end-cap outflow vs generation (same definitions as series)."""
@@ -38,6 +41,7 @@ class FDSolution:
         lateral = -np.sum(grad_wall) * dz
         caps = -self.eps ** 2 * np.sum(self.xi * (grad_top - grad_bot)) * dr
         gen = np.sum(self.xi * self.s) * dr
+        gen += self.Pi * np.sum(self.xi * (self.theta_H2 - self.theta)) * dr * dz
         return dict(lateral=lateral, caps=caps, gen=gen, rel_err=(lateral + caps - gen) / gen)
 
     def at(self, xi, eta):
@@ -45,8 +49,8 @@ class FDSolution:
         return self.theta[np.abs(self.eta - eta).argmin(), np.abs(self.xi - xi).argmin()]
 
 
-def solve(eps, Bi_r, Bi_L, Nr=200, Nz=400, s=None) -> FDSolution:
-    """Solve (1/xi) d(xi dTheta/dxi)/dxi + eps^2 d2Theta/deta2 = -s(xi).
+def solve(eps, Bi_r, Bi_L, Nr=200, Nz=400, s=None, Pi=0.0, theta_H2=0.0) -> FDSolution:
+    """Solve (1/xi) d(xi dTheta/dxi)/dxi + eps^2 d2Theta/deta2 - Pi Theta = -s - Pi Theta_H2.
 
     ``s``: None (uniform), a callable s(xi), or an array of length Nr on the cell centres.
     """
@@ -73,6 +77,7 @@ def solve(eps, Bi_r, Bi_L, Nr=200, Nz=400, s=None) -> FDSolution:
     mz[-1] += gz
     Az = diags([np.ones(Nz - 1), mz, np.ones(Nz - 1)], [-1, 0, 1]) * (eps ** 2 / dz ** 2)
 
-    A = kron(identity(Nz), Ar) + kron(Az, identity(Nr))
-    th = spsolve(csr_matrix(A), -np.tile(s_arr, Nz)).reshape(Nz, Nr)
-    return FDSolution(xi, eta, th, eps, Bi_r, Bi_L, s_arr)
+    A = kron(identity(Nz), Ar) + kron(Az, identity(Nr)) - Pi * identity(Nr * Nz)
+    rhs = -np.tile(s_arr + Pi * theta_H2, Nz)
+    th = spsolve(csr_matrix(A), rhs).reshape(Nz, Nr)
+    return FDSolution(xi, eta, th, eps, Bi_r, Bi_L, s_arr, Pi, theta_H2)
