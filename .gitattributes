@@ -1,0 +1,2 @@
+# Julia reference outputs: keep byte-identical to the originals (no EOL conversion)
+data/** -text

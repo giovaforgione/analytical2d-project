@@ -43,19 +43,24 @@ writes the tables to `results/*.csv` and the figures to `figures/*.pdf` (+ `.png
 ## Reference data (HydrogenAdsorption.jl)
 
 The Julia code is only read, never modified. Version used:
-`Kieraan-HydrogenAdsorption.jl-bcb7a29` (Test 13 charge outputs, geometry R = 0.0469 m,
-L = 0.361 m). By default the outputs are read from
+`Kieraan-HydrogenAdsorption.jl-bcb7a29` (Test 13, geometry R = 0.0469 m, L = 0.361 m).
+The output files the package needs are bundled in `data/julia_t13_bcb7a29/` (read-only,
+byte-identical copy of `Kieraan-HydrogenAdsorption.jl-bcb7a29/outputs/`), so a fresh clone
+runs all tests and scripts without the Julia folder.
+
+Files: `charge_temperature_profiles.csv`, `charge_timeseries_data.csv`,
+`charge_mass_profiles.csv`, `extra/t13_base/summary.csv` (1-s dense output, also the source
+history of the transient solver) and `extra/t13_base/meta.txt` (Julia run times).
+
+To use another set of Julia outputs, set the environment variable `JULIA_OUTPUTS` to that
+folder (same structure), e.g. in PowerShell
 
 ```
-../Kieraan-HydrogenAdsorption.jl-bcb7a29/outputs/
+$env:JULIA_OUTPUTS = "..\Kieraan-HydrogenAdsorption.jl-bcb7a29\outputs"
 ```
 
-relative to this folder. Set the environment variable `JULIA_OUTPUTS` to use another folder,
-e.g. in PowerShell `$env:JULIA_OUTPUTS = "D:\path\to\outputs"`.
-
-Files used: `charge_temperature_profiles.csv`, `charge_timeseries_data.csv`,
-`charge_mass_profiles.csv`, `extra/t13_base/summary.csv` (1-s dense output, also the
-source history of the transient solver) and `extra/t13_base/meta.txt` (Julia run times).
+If the original folder sits next to this repository, `pytest` also checks that the bundled
+copy is identical to it.
 
 ## Layout
 
@@ -66,6 +71,7 @@ scripts/        result generation
 notebooks/      results.ipynb
 results/        generated CSV (committed)
 figures/        generated figures (committed)
+data/           bundled Julia reference outputs (read-only)
 docs/           LaTeX derivation and report
 prototypes/     early verification scripts (reference only)
 ```

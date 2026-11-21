@@ -45,3 +45,9 @@ def test_profile_mean_matches_summary(st):
     r, T = ref.profile_at(st.t_star)
     mean = np.trapezoid(2 * r * T, r) / TEST13.R ** 2
     assert mean == pytest.approx(st.T_mean, abs=0.01)
+
+
+@pytest.mark.skipif(not ref.JULIA_SOURCE.exists(), reason="original Julia folder not present")
+@pytest.mark.parametrize("name", ref.BUNDLED_FILES)
+def test_bundled_copy_identical_to_julia_outputs(name):
+    assert (ref.DEFAULT_OUTPUTS / name).read_bytes() == (ref.JULIA_SOURCE / name).read_bytes()

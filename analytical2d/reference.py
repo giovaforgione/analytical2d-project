@@ -7,7 +7,9 @@ Files used (read only, the Julia code is never modified):
   charge_mass_profiles.csv     (Time_s, Gas_Mass_kg, Adsorbed_Mass_kg, Total_Mass_kg)
   extra/t13_base/summary.csv   (1-s dense output of the same model, same geometry:
                                 T_center, T_edge, T_avg_cyl, na_avg_cyl, dH_avg_cyl, P ...)
-The folder is ``$JULIA_OUTPUTS`` if set, otherwise the default below.
+The folder is ``$JULIA_OUTPUTS`` if set, otherwise the copy of these files bundled in the
+repository (``data/julia_t13_bcb7a29/``, byte-identical to the outputs of
+Kieraan-HydrogenAdsorption.jl-bcb7a29; ``JULIA_SOURCE`` is the original folder).
 """
 from dataclasses import dataclass, asdict
 from pathlib import Path
@@ -20,7 +22,11 @@ import pandas as pd
 from .params import TEST13, Test13
 
 _HERE = Path(__file__).resolve().parent
-DEFAULT_OUTPUTS = _HERE.parent.parent / "Kieraan-HydrogenAdsorption.jl-bcb7a29" / "outputs"
+DEFAULT_OUTPUTS = _HERE.parent / "data" / "julia_t13_bcb7a29"           # bundled copy
+JULIA_SOURCE = _HERE.parent.parent / "Kieraan-HydrogenAdsorption.jl-bcb7a29" / "outputs"
+BUNDLED_FILES = ("charge_temperature_profiles.csv", "charge_timeseries_data.csv",
+                 "charge_mass_profiles.csv", "extra/t13_base/summary.csv",
+                 "extra/t13_base/meta.txt")
 
 
 def outputs_dir() -> Path:
