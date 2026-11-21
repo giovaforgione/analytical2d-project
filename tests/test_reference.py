@@ -51,3 +51,10 @@ def test_profile_mean_matches_summary(st):
 @pytest.mark.parametrize("name", ref.BUNDLED_FILES)
 def test_bundled_copy_identical_to_julia_outputs(name):
     assert (ref.DEFAULT_OUTPUTS / name).read_bytes() == (ref.JULIA_SOURCE / name).read_bytes()
+
+
+@pytest.mark.skipif(not ref.JULIA_SOURCE.exists(), reason="original Julia folder not present")
+@pytest.mark.parametrize("name", ref.JULIA_SCRIPTS)
+def test_julia_scripts_copied_verbatim(name):
+    copy = ref._HERE.parent / "scripts" / "julia" / name
+    assert copy.read_bytes() == (ref.JULIA_SOURCE.parent / name).read_bytes()

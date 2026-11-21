@@ -13,4 +13,7 @@ checks this when the original folder is present next to this repository.
 | `extra/t13_base/summary.csv` | 1-s dense output of the cycle (charge, dormant, discharge) |
 | `extra/t13_base/meta.txt` | grid (601 radial nodes) and solve times per stage |
 
+`extra/t13_base/` was written by `extra_runs2.jl` (with `cycle_runner.jl`) of the Julia
+repository; copies of both scripts and how to rerun them: `scripts/julia/README.md`.
+
 To read another set of outputs, set `JULIA_OUTPUTS` to that folder.

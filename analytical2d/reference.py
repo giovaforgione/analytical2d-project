@@ -27,6 +27,7 @@ JULIA_SOURCE = _HERE.parent.parent / "Kieraan-HydrogenAdsorption.jl-bcb7a29" / "
 BUNDLED_FILES = ("charge_temperature_profiles.csv", "charge_timeseries_data.csv",
                  "charge_mass_profiles.csv", "extra/t13_base/summary.csv",
                  "extra/t13_base/meta.txt")
+JULIA_SCRIPTS = ("cycle_runner.jl", "extra_runs2.jl")   # copied verbatim to scripts/julia/
 
 
 def outputs_dir() -> Path:
