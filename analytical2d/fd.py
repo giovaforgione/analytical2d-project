@@ -49,21 +49,19 @@ class FDSolution:
         return self.theta[np.abs(self.eta - eta).argmin(), np.abs(self.xi - xi).argmin()]
 
 
-def solve(eps, Bi_r, Bi_L, Nr=200, Nz=400, s=None, Pi=0.0, theta_H2=0.0) -> FDSolution:
-    """Solve (1/xi) d(xi dTheta/dxi)/dxi + eps^2 d2Theta/deta2 - Pi Theta = -s - Pi Theta_H2.
+def grid(Nr, Nz):
+    """Cell centres (xi, eta) of the uniform Nr x Nz grid on [0,1] x [0,1]."""
+    return (np.arange(Nr) + 0.5) / Nr, (np.arange(Nz) + 0.5) / Nz
 
-    ``s``: None (uniform), a callable s(xi), or an array of length Nr on the cell centres.
+
+def operator(eps, Bi_r, Bi_L, Nr, Nz):
+    """Sparse matrix of (1/xi) d(xi d/dxi)/dxi + eps^2 d2/deta2 with the wall conditions.
+
+    Unknowns ordered eta-major (index j*Nr + i). Homogeneous Robin/Dirichlet/Neumann walls.
+    Summed with weights xi dxi deta, A theta = -(heat leaving through the walls).
     """
     dr, dz = 1 / Nr, 1 / Nz
-    xi = (np.arange(Nr) + 0.5) * dr
-    eta = (np.arange(Nz) + 0.5) * dz
-    if s is None:
-        s_arr = np.ones(Nr)
-    elif callable(s):
-        s_arr = np.asarray(s(xi), float)
-    else:
-        s_arr = np.asarray(s, float)
-
+    xi, _ = grid(Nr, Nz)
     rp, rm = xi + dr / 2, xi - dr / 2
     main = -(rp + rm) / (xi * dr ** 2)
     up = (rp / (xi * dr ** 2))[:-1]
@@ -76,8 +74,22 @@ def solve(eps, Bi_r, Bi_L, Nr=200, Nz=400, s=None, Pi=0.0, theta_H2=0.0) -> FDSo
     mz[0] += gz
     mz[-1] += gz
     Az = diags([np.ones(Nz - 1), mz, np.ones(Nz - 1)], [-1, 0, 1]) * (eps ** 2 / dz ** 2)
+    return csr_matrix(kron(identity(Nz), Ar) + kron(Az, identity(Nr)))
 
-    A = kron(identity(Nz), Ar) + kron(Az, identity(Nr)) - Pi * identity(Nr * Nz)
+
+def solve(eps, Bi_r, Bi_L, Nr=200, Nz=400, s=None, Pi=0.0, theta_H2=0.0) -> FDSolution:
+    """Solve (1/xi) d(xi dTheta/dxi)/dxi + eps^2 d2Theta/deta2 - Pi Theta = -s - Pi Theta_H2.
+
+    ``s``: None (uniform), a callable s(xi), or an array of length Nr on the cell centres.
+    """
+    xi, eta = grid(Nr, Nz)
+    if s is None:
+        s_arr = np.ones(Nr)
+    elif callable(s):
+        s_arr = np.asarray(s(xi), float)
+    else:
+        s_arr = np.asarray(s, float)
+    A = operator(eps, Bi_r, Bi_L, Nr, Nz) - Pi * identity(Nr * Nz)
     rhs = -np.tile(s_arr + Pi * theta_H2, Nz)
     th = spsolve(csr_matrix(A), rhs).reshape(Nz, Nr)
     return FDSolution(xi, eta, th, eps, Bi_r, Bi_L, s_arr, Pi, theta_H2)

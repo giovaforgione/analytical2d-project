@@ -141,3 +141,20 @@ def profile_at(t_star: float, kind: str = "temperature", folder: Path | None = N
     r, tp, v = read_profiles(kind, folder)
     j = int(np.abs(tp - t_star).argmin())
     return r, v[:, j]
+
+
+def source_history(p: Test13 = TEST13, folder: Path | None = None) -> pd.DataFrame:
+    """Uniform sources and reference temperatures vs time (1-s dense output, charge).
+
+    q_ads = rho_s (1-eps_b) dH_mean dna_mean/dt (equal to dH/(M V) dm_ads/dt, checked at t*;
+    the mass file has only ~55 samples), q_comp = eps_b dP/dt, T_wall = T(R,t) bed side,
+    T_centre = T(0,t), T_mean = volume mean.
+    """
+    s = read_summary(folder=folder)
+    t = s["t"].to_numpy()
+    g = lambda y: np.gradient(np.asarray(y, float), t, edge_order=2)
+    return pd.DataFrame(dict(
+        t=t, q_ads=p.rho_s * (1 - p.eps_b) * s["dH_avg_cyl"].to_numpy() * g(s["na_avg_cyl"]),
+        q_comp=p.eps_b * g(s["P"]), T_wall=s["T_edge"].to_numpy(),
+        T_centre=s["T_center"].to_numpy(), T_mean=s["T_avg_cyl"].to_numpy(),
+        T_steel=s["T_wall"].to_numpy(), P=s["P"].to_numpy()))

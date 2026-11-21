@@ -210,3 +210,117 @@ def h3_fd_check(p: Test13 = TEST13, cases=None, Nr=200, Nz=400) -> pd.DataFrame:
                          series_energy_rel_err=sol.energy_balance()["rel_err"],
                          fd_energy_rel_err=f.energy_balance()["rel_err"]))
     return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- phase 1b, task 2
+def _julia_sources(p: Test13):
+    from . import transient
+    h = reference.source_history(p)
+    return h, transient.Sources.from_history(h)
+
+
+def transient_vs_julia(p: Test13 = TEST13, Nr=100, dt=1.0, every=10.0):
+    """Check 1: Robin lateral wall (Bi_r), adiabatic ends (Bi_L = 0) -> 1D transient vs Julia.
+
+    Same uniform sources as Julia (1-s dense output), constant [rho c]eff, T0 = 281 K,
+    pseudo-steady wall coefficient U (no steel inertia). H3 off and on.
+    Returns (time series DataFrame every ``every`` s, summary DataFrame).
+    """
+    from . import transient
+    h, src = _julia_sources(p)
+    runs = {h3: transient.run(p, p.Bi_r, 0.0, src, Nr=Nr, Nz=2, dt=dt, inlet=h3)
+            for h3 in (False, True)}
+    t = np.arange(0.0, p.t_ch + 0.5, every)
+    ts = pd.DataFrame(dict(t=t, T0_julia=np.interp(t, h.t, h.T_centre),
+                           TR_julia=np.interp(t, h.t, h.T_wall),
+                           Tmean_julia=np.interp(t, h.t, h.T_mean),
+                           T_steel_julia=np.interp(t, h.t, h.T_steel),
+                           q_W_m3=src.q(t)))
+    rows = []
+    for h3, r in runs.items():
+        tag = "_H3" if h3 else ""
+        ts[f"T0_tr{tag}"] = np.interp(t, r.t, r.T_axis_mid)
+        ts[f"TR_tr{tag}"] = np.interp(t, r.t, r.T_wall_mid)
+        ts[f"Tmean_tr{tag}"] = np.interp(t, r.t, r.T_mean)
+        T0j, TRj = np.interp(r.t, h.t, h.T_centre), np.interp(r.t, h.t, h.T_wall)
+        e = r.at(p.t_ch)
+        rows.append(dict(case="transient 1D, H3 " + ("on" if h3 else "off"),
+                         T0_tstar=e["T_axis_mid"], TR_tstar=e["T_wall_mid"],
+                         dT_tstar=e["T_axis_mid"] - e["T_wall_mid"], Tmean_tstar=e["T_mean"],
+                         err_T0_tstar=e["T_axis_mid"] - h.T_centre.iloc[-1],
+                         err_TR_tstar=e["T_wall_mid"] - h.T_wall.iloc[-1],
+                         max_abs_err_T0=np.max(np.abs(r.T_axis_mid - T0j)),
+                         max_abs_err_TR=np.max(np.abs(r.T_wall_mid - TRj)),
+                         energy_rel_err=r.energy_rel_err))
+    rows.append(dict(case="HydrogenAdsorption.jl", T0_tstar=h.T_centre.iloc[-1],
+                     TR_tstar=h.T_wall.iloc[-1],
+                     dT_tstar=h.T_centre.iloc[-1] - h.T_wall.iloc[-1],
+                     Tmean_tstar=h.T_mean.iloc[-1]))
+    return ts, pd.DataFrame(rows)
+
+
+def h1_validation(p: Test13 = TEST13, LDs=(0.5, 1.0, 3.85), Nr=50, Nz=100, dt=1.0):
+    """Check 2: transient 2D vs pseudo-steady series at t*, for several L/D (fixed R).
+
+    Model A: walls at T_w(t) = Julia T(R,t). Model B: Robin walls, same U on lateral wall
+    and end caps (Bi_L = U L/keff, = 30 at the Test 13 L/D). Pseudo-steady: series with the
+    sources at t* (q), and with q - [rho c]eff dT_mean/dt taken from the transient run.
+    Error of H1: (dT_ps - dT_tr)/dT_tr, dT = T(0,L/2) - T(R,L/2) at t*.
+    Returns (table, {(model, LD): TransientResult}).
+    """
+    from . import transient
+    h, src = _julia_sources(p)
+    ts = p.t_ch
+    q = float(src.q(ts))
+    rows, runs = [], {}
+    for LD in LDs:
+        pp = p.with_LD(LD)
+        for model in ("A", "B"):
+            Bir, BiL = (INF, INF) if model == "A" else (pp.Bi_r, pp.Bi_L)
+            r = transient.run(pp, Bir, BiL, src, Nr=Nr, Nz=Nz, dt=dt)
+            runs[(model, LD)] = r
+            e = r.at(ts)
+            dTm = np.gradient(r.T_mean, r.t)[-1]
+            q_net = q - pp.rhoc_eff * dTm
+            sol = series.Solution(pp.eps, Bir, BiL, 400 if model == "A" else N_TERMS)
+            th0, th1 = sol.theta(np.array([0.0, 1.0]), 0.5)
+            Tref = float(src.Tw(ts)) if model == "A" else pp.T_inf
+            dT_tr = e["T_axis_mid"] - e["T_wall_mid"]
+            sc, scn = dT_scale(pp, q), dT_scale(pp, q_net)
+            rows.append(dict(
+                model=model, LD=LD, Bi_r=Bir, Bi_L=BiL,
+                T0_tr=e["T_axis_mid"], TR_tr=e["T_wall_mid"], dT_tr=dT_tr, Tmean_tr=e["T_mean"],
+                dTmean_dt_tr=dTm, q=q, q_net=q_net,
+                T0_ps=Tref + sc * th0, TR_ps=Tref + sc * th1, dT_ps=sc * (th0 - th1),
+                T0_ps_net=Tref + scn * th0, dT_ps_net=scn * (th0 - th1),
+                err_T0_ps_K=Tref + sc * th0 - e["T_axis_mid"],
+                rel_err_dT_ps=(sc * (th0 - th1) - dT_tr) / dT_tr,
+                err_T0_ps_net_K=Tref + scn * th0 - e["T_axis_mid"],
+                rel_err_dT_ps_net=(scn * (th0 - th1) - dT_tr) / dT_tr,
+                energy_rel_err=r.energy_rel_err))
+    return pd.DataFrame(rows), runs
+
+
+def transient_convergence(p: Test13 = TEST13, LD=1.0, grids=((25, 50), (50, 100), (100, 200)),
+                          dts=(4.0, 2.0, 1.0), base_grid=(50, 100), base_dt=1.0):
+    """Grid and time-step convergence of T(0,L/2,t*) and dT at t* (model B, Test 13 walls)."""
+    from . import transient
+    _, src = _julia_sources(p)
+    pp = p.with_LD(LD)
+    rows = []
+    for kind, cases in (("grid", [(g, base_dt) for g in grids]),
+                        ("dt", [(base_grid, d) for d in dts])):
+        for (Nr, Nz), d in cases:
+            r = transient.run(pp, pp.Bi_r, pp.Bi_L, src, Nr=Nr, Nz=Nz, dt=d)
+            e = r.at(p.t_ch)
+            rows.append(dict(study=kind, LD=LD, Nr=Nr, Nz=Nz, dt=d, T0_tstar=e["T_axis_mid"],
+                             dT_tstar=e["T_axis_mid"] - e["T_wall_mid"], Tmean=e["T_mean"],
+                             energy_rel_err=r.energy_rel_err))
+    df = pd.DataFrame(rows)
+    for kind in ("grid", "dt"):
+        m = df["study"] == kind
+        T = df.loc[m, "T0_tstar"].to_numpy()
+        df.loc[m, "diff_to_finest_K"] = T - T[-1]
+        if T.size >= 3 and T[-2] != T[-1]:      # from the three finest levels
+            df.loc[m, "observed_order"] = np.log2(abs((T[-3] - T[-2]) / (T[-2] - T[-1])))
+    return df
