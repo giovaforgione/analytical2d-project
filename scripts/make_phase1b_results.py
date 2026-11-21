@@ -116,7 +116,46 @@ def task3():
     print(cost.to_string())
 
 
-TASKS = {"1": task1, "2": task2, "3": task3}
+def fig_truck(cur, lim):
+    Us = sorted(cur.U.unique())
+    cols = dict(zip(Us, [BLUES[2], BLUES[4], BLUES[6]]))
+    Vs = sorted(cur.V_m3.unique())
+    fig, axes = plt.subplots(1, len(Vs), figsize=(WIDTH, 6.5 * CM), sharey=True)
+    for ax, V in zip(axes, Vs):
+        for U in Us:
+            for tch, ls in ((1042.0, "-"), (900.0, "--")):
+                d = cur[(cur.V_m3 == V) & (cur.U == U) & (cur.t_ch == tch)].sort_values("LD")
+                ax.plot(d.LD, d.dTmax_K, color=cols[U], ls=ls,
+                        label=f"$U$ = {U:g}" if tch == 1042.0 else None)
+        ad = cur.dT_adiabatic_K.iloc[0]
+        ax.axhline(ad, color=INK2, lw=1, ls="-.")
+        ax.text(6.0, ad * 1.08, f"adiabatic bound {ad:.0f} K", color=INK2, fontsize=6.5, ha="right")
+        for dT in (20, 40):
+            ax.axhline(dT, color=INK2, lw=0.8, ls=":")
+            ax.text(0.55, dT * 1.06, f"{dT} K", color=INK2, fontsize=6.5)
+        ax.set_yscale("log")
+        ax.set_xlim(0.5, 6)
+        ax.set_xlabel("$L/D$ (single vessel, fixed $V$)")
+        ax.set_title(f"$V$ = {V:g} m$^3$ (indicative)", fontsize=8)
+    axes[0].set_ylabel(r"pseudo-steady $\Delta T_{\max}=T(0,L/2)-T_\infty$ (K)")
+    axes[0].plot([], [], color=INK2, ls="-", label="$t_{ch}$ = 1042 s")
+    axes[0].plot([], [], color=INK2, ls="--", label="$t_{ch}$ = 900 s")
+    h, lab = axes[0].get_legend_handles_labels()
+    lab = [x + " W/(m$^2$K)" if x.startswith("$U$") else x for x in lab]
+    fig.legend(h, lab, loc="lower center", ncol=5, bbox_to_anchor=(0.5, -0.13), fontsize=6.5)
+    mk.save(fig, "fig9_truck_scale_design")
+
+
+def task4():
+    """Truck-scale design example (indicative)."""
+    cur, lim = study.truck_design()
+    cur.to_csv(RES / "truck_design_curves.csv", index=False)
+    lim.to_csv(RES / "truck_design_limits.csv", index=False)
+    fig_truck(cur, lim)
+    print(lim.round(3).to_string())
+
+
+TASKS = {"1": task1, "2": task2, "3": task3, "4": task4}
 
 
 def main(argv):

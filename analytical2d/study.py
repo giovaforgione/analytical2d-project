@@ -384,3 +384,75 @@ def cost_table(p: Test13 = TEST13, repeats=7) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     df["speed_ratio_vs_julia_charge"] = df["median_s"] / (jt.get("timing_s", [np.nan])[0])
     return df
+
+
+# ---------------------------------------------------------------- phase 1b, task 4
+def _dT_1D_robin(q, R, U, keff):
+    """Peak rise over the bath of an infinite cylinder with Robin wall: qR^2/(4k) + qR/(2U)."""
+    return q * R ** 2 / (4 * keff) + q * R / (2 * U)
+
+
+def _R_for_limit(q, U, keff, dT):
+    """Radius at which the infinite-cylinder peak rise equals dT (positive root)."""
+    a, b = q / (4 * keff), q / (2 * U)
+    return (-b + np.sqrt(b * b + 4 * a * dT)) / (2 * a)
+
+
+def truck_design(p: Test13 = TEST13, q13: float | None = None, Vs=(0.1, 0.5),
+                 LDs=None, Us=(35.8, 200.0, 500.0), t_chs=(1042.0, 900.0),
+                 limits=(20.0, 40.0), N=N_TERMS):
+    """INDICATIVE truck-scale example: model B, same bed and isotherm, fixed bed volume V.
+
+    q = q_Test13 (1042 s / t_ch) (uniform, per unit volume); R = (V/(2 pi L/D))^(1/3);
+    the same U on lateral wall and end caps: Bi_r = U R/keff, Bi_L = U L/keff (= Bi_r L/R).
+    dT_max = T(0, L/2) - T_inf. Returns (curves DataFrame, limits DataFrame).
+    Limits: smallest L/D in the scanned range above which dT_max stays below the limit,
+    and the radius that gives the limit for an infinite cylinder (1D Robin, upper bound),
+    with the L/D a single vessel would need and the number of tubes of that radius at L/D = 6.
+    Validity of the pseudo-steady assumption (H1): Fo = alpha t_ch/R^2 (Test 13: 0.76) and
+    the adiabatic bound q t_ch/[rho c]eff that no transient rise can exceed.
+    """
+    q13 = q13 if q13 is not None else reference.reference_state(p).q_total
+    LDs = np.round(np.arange(0.5, 6.0001, 0.25), 4) if LDs is None else np.asarray(LDs)
+    rows = []
+    for V in Vs:
+        for U in Us:
+            for tch in t_chs:
+                q = q13 * p.t_ch / tch
+                for LD in LDs:
+                    R = (V / (2 * np.pi * LD)) ** (1 / 3)
+                    L = 2 * LD * R
+                    Bir, BiL = U * R / p.keff, U * L / p.keff
+                    th = series.model_B(R / L, Bir, BiL, N).theta_max()
+                    rows.append(dict(V_m3=V, U=U, t_ch=tch, q_W_m3=q, LD=LD, R_m=R, L_m=L,
+                                     Bi_r=Bir, Bi_L=BiL, dTmax_K=q * R ** 2 / p.keff * th,
+                                     dTmax_1D_K=_dT_1D_robin(q, R, U, p.keff),
+                                     Fo=p.keff / p.rhoc_eff * tch / R ** 2,
+                                     dT_adiabatic_K=q * tch / p.rhoc_eff))
+    cur = pd.DataFrame(rows)
+    lim = []
+    for (V, U, tch), d in cur.groupby(["V_m3", "U", "t_ch"]):
+        d = d.sort_values("LD")
+        q = d.q_W_m3.iloc[0]
+        for dT in limits:
+            ok = (d.dTmax_K <= dT).to_numpy()
+            LDv, y = d.LD.to_numpy(), d.dTmax_K.to_numpy()
+            if ok.all():
+                LD_min = LDv[0]
+            elif not ok[-1]:
+                LD_min = np.nan
+            else:
+                k = np.where(~ok)[0][-1]              # last failing point; interpolate in log
+                f = (np.log(y[k]) - np.log(dT)) / (np.log(y[k]) - np.log(y[k + 1]))
+                LD_min = LDv[k] + f * (LDv[k + 1] - LDv[k])
+            R1 = _R_for_limit(q, U, p.keff, dT)
+            lim.append(dict(V_m3=V, U=U, t_ch=tch, q_W_m3=q, dT_limit_K=dT,
+                            LD_min_in_range=LD_min,
+                            R_at_LD_min_m=(V / (2 * np.pi * LD_min)) ** (1 / 3)
+                            if np.isfinite(LD_min) else np.nan,
+                            dTmax_at_LD6_K=y[-1], R_max_1D_m=R1,
+                            LD_needed_1D=V / (2 * np.pi * R1 ** 3),
+                            n_tubes_at_LD6=V / (12 * np.pi * R1 ** 3),
+                            Fo_at_R_max=p.keff / p.rhoc_eff * tch / R1 ** 2,
+                            dT_adiabatic_K=q * tch / p.rhoc_eff))
+    return cur, pd.DataFrame(lim)

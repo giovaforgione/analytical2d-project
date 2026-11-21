@@ -34,7 +34,7 @@ plt.rcParams.update({
 
 
 def save(fig, name):
-    fig.savefig(FIG / f"{name}.pdf")
+    fig.savefig(FIG / f"{name}.pdf", metadata={"CreationDate": None})  # reproducible PDFs
     fig.savefig(FIG / f"{name}.png", dpi=200)
     plt.close(fig)
 

@@ -8,6 +8,9 @@ against a finite-volume solver and compared with the 1D reference code
 - Model A: imposed wall temperature, uniform source (closed-form single series).
 - Model B: Robin walls (Bi_r, Bi_L), general radial source s(ξ).
 - Options: inlet-enthalpy term (H3, number Π) and accumulation correction q − [ρc]eff dT̄/dt.
+- Transient 2D finite-volume solver (Crank–Nicolson) driven by the Julia source history,
+  used to quantify the pseudo-steady assumption vs L/D; computational cost; indicative
+  truck-scale design example.
 - Derivation: `docs/model_2D_derivation.tex`; report draft: `docs/main.tex`.
 
 ## Install
@@ -51,12 +54,13 @@ relative to this folder. Set the environment variable `JULIA_OUTPUTS` to use ano
 e.g. in PowerShell `$env:JULIA_OUTPUTS = "D:\path\to\outputs"`.
 
 Files used: `charge_temperature_profiles.csv`, `charge_timeseries_data.csv`,
-`charge_mass_profiles.csv`, `extra/t13_base/summary.csv`.
+`charge_mass_profiles.csv`, `extra/t13_base/summary.csv` (1-s dense output, also the
+source history of the transient solver) and `extra/t13_base/meta.txt` (Julia run times).
 
 ## Layout
 
 ```
-analytical2d/   params, isotherm, eigen, series, fd, reference, study
+analytical2d/   params, isotherm, eigen, series, fd, transient, reference, study
 tests/          pytest suite
 scripts/        result generation
 notebooks/      results.ipynb
