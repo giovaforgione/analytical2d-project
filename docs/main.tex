@@ -1,0 +1,278 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\numberwithin{equation}{section}
+
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\keff}{k_{\mathrm{eff}}}
+\newcommand{\rc}{[\rho\hat c]_{\mathrm{eff}}}
+\newcommand{\Bir}{\mathrm{Bi}_r}
+\newcommand{\BiL}{\mathrm{Bi}_L}
+
+\begin{document}
+
+%======================== COVER (not counted) ========================
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\Large Pontificia Universidad Católica de Chile\\[2pt]
+Departamento de Ingeniería Química y Bioprocesos}\\[1.5cm]
+{\large IIQ3843 -- Procesamiento de Hidrógeno para Energías Sostenibles}\\[2cm]
+{\LARGE\bfseries Rapid pre-design of compact H$_2$ adsorption tanks:\\[4pt]
+a 2D analytical and semi-analytical thermal model}\\[1.5cm]
+{\large Individual Project 24 -- Technical Report (EPI)}\\[2cm]
+{\large Giovanni Forgione}\\[0.5cm]
+{\large Supervisor: Felipe Huerta}\\[0.5cm]
+{\large \today}
+\end{titlepage}
+
+%=====================================================================
+\section{Summary and context}
+% Target length: ~1 page.
+\textit{[To be written: motivation (mining haulage, diesel share of direct emissions),
+role of compact adsorption tanks, gap between 1D models and CFD, objectives of the work.]}
+
+%=====================================================================
+\section{Physical--mathematical model}
+% Target length: ~2.5 pages.
+
+\subsection{System and conservation balances}
+
+The tank is a cylinder of radius $R$ and length $L$ packed with activated carbon
+(AX-21) and charged with hydrogen at a constant mass flow rate $\dot m$. The reference
+case is Test No.~13 of Richard et al.\ as modelled by Conradie et
+al.~\cite{Conradie2026,Xiao2012}; its parameters are listed in Table~\ref{tab:param}.
+The pressure is uniform in the bed, so the mass balances are written for the whole
+volume $V=\pi R^2L$:
+\begin{gather}
+\frac{\dd m_{ads}}{\dd t}=(1-\varepsilon_b)\rho_sVM_{H_2}\frac{\dd\bar n_a}{\dd t},
+\qquad
+\varepsilon_bV\frac{\dd\bar\rho_g}{\dd t}=\dot m-(1-\varepsilon_b)\rho_sVM_{H_2}\frac{\dd\bar n_a}{\dd t},
+\label{eq:mass}\\
+P=\bar\rho_g\,R_{H_2}\,T_H,\qquad
+\bar n_a=\frac1V\int_Vn_a\big(P,T(r,z)\big)\dd V,\qquad
+T_H=\Big[\frac1V\int_V\frac{\dd V}{T}\Big]^{-1}.\label{eq:gas}
+\end{gather}
+The energy balance of the bed, in enthalpy form and with axial symmetry, is
+\begin{equation}\label{eq:energy}
+\rc\frac{\partial T}{\partial t}
+=\keff\left[\frac1r\frac{\partial}{\partial r}\Big(r\frac{\partial T}{\partial r}\Big)
++\frac{\partial^2T}{\partial z^2}\right]
++\rho_s(1-\varepsilon_b)\Delta H\frac{\partial n_a}{\partial t}
++\frac{\dot m\hat c_{pg}}{V}(T_{H_2}-T)\,g(z)
++\varepsilon_b\frac{\dd P}{\dd t}.
+\end{equation}
+The terms on the right are conduction, heat of adsorption, enthalpy of the inlet gas
+(distributed along $z$ with $\frac1L\int_0^Lg\dd z=1$) and compression work of the gas
+phase. Without axial conduction and with $g\equiv1$, Eq.~\eqref{eq:energy} reduces to
+the 1D radial model of Conradie et al.~\cite{Conradie2026}, used here as the reference
+(\texttt{HydrogenAdsorption.jl}). Heat leaves through the lateral wall and the end caps
+to a bath at $T_\infty$:
+\begin{equation}\label{eq:bc}
+\begin{aligned}
+&\frac{\partial T}{\partial r}\Big|_{r=0}=0, &&
+-\keff\frac{\partial T}{\partial r}\Big|_{r=R}=U_r(T-T_\infty),\\
+&\keff\frac{\partial T}{\partial z}\Big|_{z=0}=U_z(T-T_\infty), &&
+-\keff\frac{\partial T}{\partial z}\Big|_{z=L}=U_z(T-T_\infty).
+\end{aligned}
+\end{equation}
+The steel wall conducts across its thickness in $e^2/\alpha_w\approx4$~s, so it is
+treated as a pseudo-steady resistance, $U=[(e/2)/k_w+1/h]^{-1}$; its thermal inertia,
+retained in the reference model, is neglected.
+
+\subsection{Constitutive relations and thermodynamic properties}
+
+Adsorption is at local equilibrium (linear-driving-force time $\approx0.3$~s against
+$t_{ch}=1042$~s) and follows the modified Dubinin--Astakhov isotherm~\cite{Richard2009}
+\begin{equation}\label{eq:MDA}
+n_a(P,T)=n_0\exp\!\Big[-\Big(\frac{RT}{\alpha+\beta T}\Big)^b\ln^b\frac{p_0}{P}\Big].
+\end{equation}
+Solving Eq.~\eqref{eq:MDA} for $\ln P$ at constant $n_a$ and applying the
+Clausius--Clapeyron relation $\Delta H=-R\,[\partial\ln P/\partial(1/T)]_{n_a}$ gives
+an isosteric heat that depends
+only on the local loading, together with the pressure sensitivity used in
+Section~\ref{sec:sol}:
+\begin{equation}\label{eq:dH}
+\Delta H(n_a)=\alpha\Big[\ln\frac{n_0}{n_a}\Big]^{1/b},\qquad
+\Big(\frac{\partial n_a}{\partial P}\Big)_T=\frac{b\,n_a}{P}\Big(\frac{RT}{\alpha+\beta T}\Big)^b\ln^{b-1}\frac{p_0}{P}.
+\end{equation}
+Since $\dd\Delta H/\Delta H=-[b\ln(n_0/n_a)]^{-1}\dd n_a/n_a\approx-0.24\,\dd n_a/n_a$ at
+the end of charge, $\Delta H$ is only weakly sensitive to the loading. The gas is ideal
+($Z\approx1.07$ at 305~K and 10~MPa) and the effective properties are
+\begin{equation}\label{eq:props}
+\keff=(1-\varepsilon_b)k_s+\varepsilon_bk_g,\qquad
+\rc=\rho_s(1-\varepsilon_b)\hat c_{ps}+\bar\rho_g\varepsilon_b\hat c_{pg}+\bar n_a\rho_s(1-\varepsilon_b)M_{H_2}\hat c_{vg}.
+\end{equation}
+
+\begin{table}[ht]
+\centering
+\caption{Parameters of the reference case (Test No.~13)~\cite{Conradie2026,Xiao2012,Richard2009};
+$\rc$ is the average over the charge.}
+\label{tab:param}
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+\multicolumn{2}{@{}l}{Geometry and bed} & \multicolumn{2}{l@{}}{Isotherm, gas and operation}\\
+\midrule
+$R$, $L$ & 0.0469 m, 0.361 m & $n_0$, $p_0$ & 71.6 mol/kg, 1470 MPa\\
+$L/D$, $\varepsilon_b$ & 3.85, 0.49 & $\alpha$, $\beta$, $b$ & 3080 J/mol, 18.9 J/(mol K), 2\\
+$\rho_s$, $\hat c_{ps}$ & 517.6 kg/m$^3$, 825 J/(kg K) & $\hat c_{pg}$, $\hat c_{vg}$ & 14\,700, 10\,134 J/(kg K)\\
+$k_s$, $k_g$ & 0.646, 0.206 W/(m K) & $\dot m$, $t_{ch}$ & $2.023\times10^{-5}$ kg/s, 1042 s\\
+$\keff$, $\rc$ & 0.430 W/(m K), $2.69\times10^5$ J/(m$^3$K) & $T_\infty$, $T_{H_2}$ & 282.5 K, 297.6 K\\
+$U$ ($h=36$ W/(m$^2$K)) & 35.8 W/(m$^2$K) & $P(t_{ch})$ & 9.27 MPa\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Assumptions of the 2D analytical model}
+
+The model targets the thermal peak at the end of charge, where the centre temperature
+and the centre-to-wall difference are largest. Besides local equilibrium, ideal gas,
+uniform pressure and constant properties, four assumptions are introduced.
+
+\textbf{H1 -- Pseudo-steady state.} At the peak time $t^*$,
+$\rc\,\partial T/\partial t\simeq0$. Each transient mode decays with
+$\tau_j=R^2/(\alpha_{\mathrm{eff}}\lambda_j)$, and the residual error is of order
+$e^{-t^*/\tau_1}+\tau_1/t_q$, with $t_q$ the time scale of the source. For Test 13,
+$R^2/\alpha_{\mathrm{eff}}=1376$~s, and $\tau_1=238$~s with imposed wall temperature
+and 382~s with $\Bir=3.9$, consistent with the pseudo-steady profiles observed from
+$\approx800$~s~\cite{Conradie2026}.
+
+\textbf{H2 -- Frozen source.} The sources are evaluated at $t^*$ and held constant. Since
+$P$ is uniform, they do not depend on $z$:
+\begin{equation}\label{eq:q}
+q(r)=\rho_s(1-\varepsilon_b)\,\Delta H\big(n_a(r)\big)\,\frac{\partial n_a}{\partial t}(r)\Big|_{t^*}
++\varepsilon_b\frac{\dd P}{\dd t}\Big|_{t^*}.
+\end{equation}
+The compression term is retained: it is about one third of the heat of adsorption
+(11.3 against 31.5~kJ over the charge~\cite{Conradie2026}).
+
+\textbf{H3 -- Inlet enthalpy neglected.} Its dimensionless weight
+$\Pi=(\dot m/V)\hat c_{pg}R^2/\keff=0.61$ does not vanish at steady state, but the term
+is small (1.0~kJ over the charge; at most $\pm1$~kW/m$^3$ locally at the peak, against
+$q\approx13$~kW/m$^3$) and neglecting it is conservative: with $T(R)<T_{H_2}<T(0)$ it
+cools the core and heats the periphery, so dropping it overestimates the peak.
+
+\textbf{H4 -- Boundary conditions.} Model A: imposed temperature $T=T_w$ on all walls,
+with $T_w=T(R,t^*)$ from the reference run (limit $U\to\infty$). Model B: Robin
+conditions~\eqref{eq:bc}, with $\Bir=U_rR/\keff$ and $\BiL=U_zL/\keff$.
+
+With H1--H3, Eq.~\eqref{eq:energy} becomes
+$\keff\nabla^2T+q(r)=0$. With $\xi=r/R$, $\eta=z/L$, $\varepsilon=R/L$,
+$\Theta=\keff(T-T_{\mathrm{ref}})/(q_{\mathrm{ref}}R^2)$ and $s=q/q_{\mathrm{ref}}$
+($T_{\mathrm{ref}}=T_w$ in model A, $T_\infty$ in model B):
+\begin{gather}
+\frac1\xi\frac{\partial}{\partial\xi}\Big(\xi\frac{\partial\Theta}{\partial\xi}\Big)
++\varepsilon^2\frac{\partial^2\Theta}{\partial\eta^2}=-s(\xi),\label{eq:poisson}\\
+\begin{aligned}
+&\partial_\xi\Theta(0,\eta)=0, &&\partial_\xi\Theta(1,\eta)=-\Bir\,\Theta(1,\eta),\\
+&\partial_\eta\Theta(\xi,0)=\BiL\,\Theta(\xi,0), &&\partial_\eta\Theta(\xi,1)=-\BiL\,\Theta(\xi,1),
+\end{aligned}\label{eq:bcnd}
+\end{gather}
+The scale $q_{\mathrm{ref}}R^2/\keff$ is the natural one of the steady problem, so no
+arbitrary temperature scale is needed.
+
+\subsection{Analytical solution}\label{sec:sol}
+
+$\Theta$ is expanded in the radial eigenfunctions $J_0(\mu_n\xi)$ of
+Eq.~\eqref{eq:poisson}, which are orthogonal with weight $\xi$ and satisfy the lateral
+condition when
+\begin{equation}\label{eq:eig}
+\mu_nJ_1(\mu_n)=\Bir J_0(\mu_n),\qquad
+N_n=\int_0^1\xi J_0^2(\mu_n\xi)\dd\xi=\tfrac12\big[J_0^2(\mu_n)+J_1^2(\mu_n)\big]
+\end{equation}
+($J_0(\mu_n)=0$ in model A). Multiplying Eq.~\eqref{eq:poisson} by $\xi J_0(\mu_n\xi)$ and
+integrating twice by parts (the boundary terms vanish by Eq.~\eqref{eq:eig}) gives, for
+each mode $f_n(\eta)=N_n^{-1}\int_0^1\xi\Theta J_0(\mu_n\xi)\dd\xi$, the ODE
+$\varepsilon^2f_n''-\mu_n^2f_n=-\hat s_n$ with Robin conditions at $\eta=0,1$. Because the
+source does not depend on $\eta$, this ODE has an exact solution, symmetric about
+$\eta=\frac12$, and the result is a single series:
+\begin{gather}
+\Theta(\xi,\eta)=\sum_{n=1}^\infty\frac{\hat s_n}{\mu_n^2}\,\Phi_n(\eta)\,J_0(\mu_n\xi),
+\qquad
+\hat s_n=\frac1{N_n}\int_0^1\xi\,s(\xi)J_0(\mu_n\xi)\dd\xi,\label{eq:solB}\\
+\Phi_n(\eta)=1-\frac{\BiL\cosh\!\big(a_n(\eta-\frac12)\big)}{a_n\sinh(a_n/2)+\BiL\cosh(a_n/2)},
+\qquad a_n=\frac{\mu_n}{\varepsilon}=\frac{\mu_nL}{R}.\label{eq:Phi}
+\end{gather}
+For model A ($\Bir,\BiL\to\infty$, $s\equiv1$) Eqs.~\eqref{eq:solB}--\eqref{eq:Phi}
+reduce to the closed form
+\begin{equation}\label{eq:solA}
+T(r,z)=T_w+\frac{qR^2}{\keff}\sum_{n=1}^\infty\frac{2}{\mu_n^3J_1(\mu_n)}
+\left[1-\frac{\cosh\big(\mu_n(z-L/2)/R\big)}{\cosh\big(\mu_nL/(2R)\big)}\right]J_0\Big(\mu_n\frac rR\Big),
+\end{equation}
+whose maximum lies on the axis at mid-height. Two limits verify the solution: for
+$L/D\to\infty$, Eq.~\eqref{eq:solA} gives $\Delta T_{\max}=qR^2/(4\keff)$, the steady
+infinite cylinder; for adiabatic end caps ($\BiL=0$, $\Phi_n\equiv1$) and uniform source,
+Eq.~\eqref{eq:solB} gives the 1D steady profile $\Theta=(1-\xi^2)/4+1/(2\Bir)$. The
+series is also the steady part of the transient double Fourier--Bessel series, with the
+axial sum performed in closed form, which makes it converge much faster.
+
+\textbf{Loading-dependent source (semi-analytical).} In model B the source is radial.
+Given $P^*$, $\dot P^*$ and the mean adsorption rate $\dot{\bar n}_a$ at $t^*$, the
+loading, the isosteric heat and the adsorption rate are evaluated with the axially
+averaged temperature $\bar T(\xi)=\int_0^1T\dd\eta$:
+\begin{equation}\label{eq:source}
+n_a(\xi)=n_a\big(P^*,\bar T(\xi)\big),\qquad
+\frac{\partial n_a}{\partial t}(\xi)=\dot{\bar n}_a\,
+\frac{(\partial n_a/\partial P)_T|_{\bar T(\xi)}}{\int_0^12\xi'(\partial n_a/\partial P)_T|_{\bar T(\xi')}\dd\xi'},
+\end{equation}
+with $\Delta H(\xi)$ from Eq.~\eqref{eq:dH} and $q(\xi)$ from Eq.~\eqref{eq:q}. The
+weighting keeps the adsorption driven by the uniform pressure ramp and preserves the
+total adsorbed mass rate. Since $\bar T$ depends on $q$ through Eq.~\eqref{eq:solB}, the
+problem is a fixed point, solved iteratively as described in Section~3.
+
+%=====================================================================
+\section{Computational implementation}
+% Target length: ~1.5 pages.
+\textit{[To be written: Python module (scipy.special), roots of Eq.~\eqref{eq:eig},
+number of terms and stable evaluation of $\Phi_n$, fixed-point algorithm for
+Eq.~\eqref{eq:source}, finite-difference solver used for verification, energy-balance
+check (generated heat = heat leaving through the walls, error $<1\%$).]}
+
+%=====================================================================
+\section{Results and validation}
+% Target length: ~2 pages.
+\textit{[To be written: comparison with HydrogenAdsorption.jl at mid-height and large
+$L/D$; sensitivity of $\Delta T_{\max}$ and mean temperature to $L/D$ (3--5 values);
+effect of $\Bir$, $\BiL$ and of the loading-dependent source.]}
+
+%=====================================================================
+\section{Conclusions}
+% Target length: ~0.5--1 page.
+\textit{[To be written: main findings, design recommendations for compact tanks in
+mining trucks, limitations (pseudo-steady state, frozen source, no inlet hot spot).]}
+
+%=====================================================================
+\begin{thebibliography}{9}
+\small
+\bibitem{Conradie2026}
+K.~Conradie, E.~Blanco, F.~Huerta,
+A realistic one-dimensional heat transfer model of hydrogen charge--discharge cycles in
+storage tanks with porous adsorbents, Pontificia Universidad Católica de Chile, 2026.
+Code: \url{https://doi.org/10.5281/zenodo.22769250}.
+
+\bibitem{Xiao2012}
+J.~Xiao, J.~Wang, D.~Cossement, P.~Bénard, R.~Chahine,
+Finite element model for charge and discharge cycle of activated carbon hydrogen storage,
+Int.\ J.\ Hydrogen Energy 37 (2012) 802--810.
+
+\bibitem{Richard2009}
+M.-A.~Richard, P.~Bénard, R.~Chahine,
+Gas adsorption process in activated carbon over a wide temperature range above the
+critical point. Part 1: modified Dubinin--Astakhov model,
+Adsorption 15 (2009) 43--51.
+\end{thebibliography}
+
+\end{document}

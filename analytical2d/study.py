@@ -1,0 +1,146 @@
+"""Phase-1 studies: verification tables, comparison with the Julia run and sensitivity.
+
+Every function returns a pandas DataFrame (numbers for the report); figures are made in
+``scripts/make_phase1_results.py`` / ``notebooks/results.ipynb`` from these frames.
+"""
+import numpy as np
+import pandas as pd
+
+from . import fd, reference, series
+from .params import TEST13, Test13, eps_from_LD
+
+INF = np.inf
+N_TERMS = 150
+
+
+def dT_scale(p: Test13, q: float) -> float:
+    """Temperature scale q R^2/keff, K."""
+    return q * p.R ** 2 / p.keff
+
+
+# ---------------------------------------------------------------- verification
+def verification_table(Nr=200, Nz=400) -> pd.DataFrame:
+    """Series vs FD (max relative error on the FD grid) and energy balances."""
+    cases = [("A", 1.0, INF, INF), ("A", 3.85, INF, INF),
+             ("B", 0.5, 3.9, 8.0), ("B", 1.0, 3.9, 2.0), ("B", 3.85, 3.9, 1.0),
+             ("B", TEST13.LD, TEST13.Bi_r, TEST13.Bi_L)]
+    rows = []
+    for model, LD, Bir, BiL in cases:
+        eps = eps_from_LD(LD)
+        sol = series.Solution(eps, Bir, BiL, 400 if model == "A" else N_TERMS)
+        f = fd.solve(eps, Bir, BiL, Nr, Nz)
+        th = sol.theta(f.xi, f.eta)
+        jm = f.eta.size // 2
+        eb_s, eb_f = sol.energy_balance(), f.energy_balance()
+        rows.append(dict(
+            model=model, LD=LD, Bi_r=Bir, Bi_L=BiL, N_terms=sol.N,
+            theta_series_axis_mid=sol.theta(f.xi[0], f.eta[jm]),
+            theta_fd_axis_mid=f.theta[jm, 0],
+            rel_err_axis_mid=(sol.theta(f.xi[0], f.eta[jm]) - f.theta[jm, 0]) / f.theta[jm, 0],
+            max_err_over_max=np.max(np.abs(th - f.theta)) / f.theta.max(),
+            series_lateral=eb_s["lateral"], series_caps=eb_s["caps"],
+            series_energy_rel_err=eb_s["rel_err"], fd_energy_rel_err=eb_f["rel_err"]))
+    return pd.DataFrame(rows)
+
+
+def convergence_table(p: Test13 = TEST13, Ns=(5, 10, 20, 50, 100, 150, 200)) -> pd.DataFrame:
+    """Theta at the axis and at the wall (mid-height) vs number of terms."""
+    rows = []
+    for model, Bir, BiL in [("A", INF, INF), ("B", p.Bi_r, p.Bi_L)]:
+        for N in Ns:
+            sol = series.Solution(p.eps, Bir, BiL, N)
+            rows.append(dict(model=model, N=N, theta_axis=sol.theta(0.0, 0.5),
+                             theta_wall=sol.theta(1.0, 0.5), theta_xi098=sol.theta(0.98, 0.5)))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- result 1
+def julia_comparison(p: Test13 = TEST13):
+    """Mid-plane radial profile of models A and B vs T(r, t*) of HydrogenAdsorption.jl.
+
+    Returns (profiles DataFrame on the Julia radial grid, summary DataFrame, state).
+    Model A: T_w = T(R, t*), q = q_ads + q_comp (and q_net = q - [rho c] dT_mean/dt).
+    Model B: T_inf, Bi_r, Bi_L of Test 13, same q.
+    """
+    st = reference.reference_state(p)
+    r, T_j = reference.profile_at(st.t_star)
+    xi = r / p.R
+    A = series.model_A(p.eps, 400)
+    B = series.model_B(p.eps, p.Bi_r, p.Bi_L, N_TERMS)
+    B1 = series.model_B(p.eps, p.Bi_r, 0.0, N_TERMS)      # adiabatic caps = 1D Robin
+    thA, thB, thB1 = A.theta(xi, 0.5), B.theta(xi, 0.5), B1.theta(xi, 0.5)
+    prof = pd.DataFrame(dict(
+        r_m=r, xi=xi, T_julia=T_j,
+        T_A=st.T_bed_wall + dT_scale(p, st.q_total) * thA,
+        T_A_qnet=st.T_bed_wall + dT_scale(p, st.q_net) * thA,
+        T_B=p.T_inf + dT_scale(p, st.q_total) * thB,
+        T_B_qnet=p.T_inf + dT_scale(p, st.q_net) * thB,
+        T_B_1D=p.T_inf + dT_scale(p, st.q_total) * thB1))
+    mean = lambda T: np.trapezoid(2 * xi * T, xi)
+    rows = []
+    for col in ["T_julia", "T_A", "T_A_qnet", "T_B", "T_B_qnet", "T_B_1D"]:
+        T = prof[col].to_numpy()
+        rows.append(dict(case=col, T_axis=T[0], T_wall=T[-1], dT_axis_wall=T[0] - T[-1],
+                         T_mean_midplane=mean(T), err_axis=T[0] - T_j[0],
+                         rel_err_rise_axis=(T[0] - T_j[0]) / (T_j[0] - T_j[-1]),
+                         max_abs_err=np.max(np.abs(T - T_j))))
+    return prof, pd.DataFrame(rows), st
+
+
+# ---------------------------------------------------------------- result 2
+def LD_sensitivity(p: Test13 = TEST13, q: float | None = None,
+                   LDs=(0.25, 0.5, 1, 2, 3, 3.85, 5, 10)) -> pd.DataFrame:
+    """Peak and volume-mean rise vs L/D at fixed R (model A, and model B with Bi_L = U L/keff).
+
+    Ratios are to the infinite cylinder: 0.25 and 0.125 (model A); for model B, to the
+    1D Robin solution (adiabatic caps) 1/4 + 1/(2 Bi_r) and 1/8 + 1/(2 Bi_r).
+    """
+    q = q if q is not None else reference.reference_state(p).q_total
+    rows = []
+    for LD in LDs:
+        pp = p.with_LD(LD)
+        A = series.model_A(pp.eps, 200)
+        B = series.model_B(pp.eps, pp.Bi_r, pp.Bi_L, N_TERMS)
+        th1max, th1mean = 0.25 + 0.5 / pp.Bi_r, 0.125 + 0.5 / pp.Bi_r
+        rows.append(dict(
+            LD=LD, eps=pp.eps, Bi_L=pp.Bi_L,
+            A_theta_max=A.theta_max(), A_ratio_max=A.theta_max() / 0.25,
+            A_theta_mean=A.theta_volume_mean(), A_ratio_mean=A.theta_volume_mean() / 0.125,
+            A_dTmax_K=dT_scale(pp, q) * A.theta_max(),
+            B_theta_max=B.theta_max(), B_ratio_max=B.theta_max() / th1max,
+            B_theta_mean=B.theta_volume_mean(), B_ratio_mean=B.theta_volume_mean() / th1mean,
+            B_Tmax_K=pp.T_inf + dT_scale(pp, q) * B.theta_max(),
+            B_Tmean_K=pp.T_inf + dT_scale(pp, q) * B.theta_volume_mean()))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- result 3
+def biot_sensitivity(p: Test13 = TEST13, q: float | None = None, LDs=(1.0, 3.85),
+                     Bi_r=(0.5, 1, 2, 3.9, 10, 30, 100, INF),
+                     Bi_L=(0.0, 1.0, 3.0, 10.0, 30.0, INF)) -> pd.DataFrame:
+    """T_max = T_inf + q R^2/keff Theta(0, 1/2) (model B) on a grid of Bi_r, Bi_L."""
+    q = q if q is not None else reference.reference_state(p).q_total
+    rows = []
+    for LD in LDs:
+        pp = p.with_LD(LD)
+        for br in Bi_r:
+            for bl in Bi_L:
+                sol = series.model_B(pp.eps, br, bl, N_TERMS)
+                rows.append(dict(LD=LD, Bi_r=br, Bi_L=bl, theta_max=sol.theta_max(),
+                                 theta_mean=sol.theta_volume_mean(),
+                                 Tmax_K=pp.T_inf + dT_scale(pp, q) * sol.theta_max(),
+                                 Tmean_K=pp.T_inf + dT_scale(pp, q) * sol.theta_volume_mean()))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- result 5
+def field_map(p: Test13, LD: float, q: float, nr=81, nz=241):
+    """Model B field T(r, z) for the Test 13 walls at a given L/D (fixed R).
+
+    Returns (r, z, T[nz, nr]).
+    """
+    pp = p.with_LD(LD)
+    sol = series.model_B(pp.eps, pp.Bi_r, pp.Bi_L, N_TERMS)
+    r = np.linspace(0, pp.R, nr)
+    z = np.linspace(0, pp.L, nz)
+    return r, z, series.temperature(sol, r, z, pp.R, pp.L, q, pp.keff, pp.T_inf)

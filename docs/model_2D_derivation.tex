@@ -1,0 +1,605 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{proposition}[lemma]{Proposition}
+\newtheorem{theorem}[lemma]{Theorem}
+\newtheorem{corollary}[lemma]{Corollary}
+\theoremstyle{definition}
+\newtheorem{hypothesis}{Hypothesis}
+\renewcommand{\thehypothesis}{H\arabic{hypothesis}}
+\theoremstyle{remark}
+\newtheorem{remark}[lemma]{Remark}
+
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\keff}{k_{\mathrm{eff}}}
+\newcommand{\rc}{[\rho\hat c]_{\mathrm{eff}}}
+\newcommand{\Bir}{\mathrm{Bi}_r}
+\newcommand{\BiL}{\mathrm{Bi}_L}
+
+\title{A pseudo-steady 2D analytical model\\
+for hydrogen adsorption in a cylindrical packed bed\\[4pt]
+\large Formulation, assumptions and derivation of the solutions}
+\author{Giovanni Forgione \\ \small Project 24 -- IIQ3843}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Problem formulation}
+
+\subsection{Domain and energy balance}
+
+The packed bed occupies the cylinder $0\le r\le R$, $0\le z\le L$. By axial symmetry
+the temperature is $T=T(r,z,t)$. The energy balance of the bed, in enthalpy form, is
+\begin{equation}\label{eq:balance}
+\rc\,\frac{\partial T}{\partial t}
+=\keff\left[\frac{1}{r}\frac{\partial}{\partial r}\!\left(r\frac{\partial T}{\partial r}\right)
++\frac{\partial^2 T}{\partial z^2}\right]
++\rho_s(1-\varepsilon_b)\,\Delta H\,\frac{\partial n_a}{\partial t}
++\frac{\dot m\,\hat c_{pg}}{V}\,(T_{H_2}-T)\,g(z)
++\varepsilon_b\,\frac{\partial P}{\partial t},
+\end{equation}
+with
+\begin{equation}
+\rc=\rho_s(1-\varepsilon_b)\hat c_{ps}+\rho_g\varepsilon_b\hat c_{pg}
++n_a\rho_s(1-\varepsilon_b)M_{H_2}\hat c_{vg},
+\qquad
+\keff=(1-\varepsilon_b)k_s+\varepsilon_b k_g .
+\end{equation}
+The four terms on the right are, in order: conduction (radial and axial), heat of
+adsorption, enthalpy of the inlet gas (distributed along $z$, with
+$\tfrac1L\int_0^L g\dd z=1$) and compression work of the gas phase.
+
+\subsection{Isotherm and isosteric heat}
+
+Equilibrium is described by the modified Dubinin--Astakhov isotherm
+\begin{equation}\label{eq:MDA}
+n_a(P,T)=n_0\exp\!\left[-A(T)^b\,\ln^b\!\frac{p_0}{P}\right],
+\qquad A(T)=\frac{RT}{\alpha+\beta T}.
+\end{equation}
+
+\begin{lemma}[Isosteric heat]\label{lem:dH}
+From \eqref{eq:MDA} and the Clausius--Clapeyron relation
+\[
+\Delta H=-R\left[\frac{\partial\ln P}{\partial(1/T)}\right]_{n_a}
+\]
+it follows that
+\begin{equation}\label{eq:dH}
+\Delta H(n_a)=\alpha\left[\ln\frac{n_0}{n_a}\right]^{1/b}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Let $\Lambda=\ln(n_0/n_a)$. Equation \eqref{eq:MDA} gives $\Lambda=A^b\ln^b(p_0/P)$, i.e.
+\[
+\ln\frac{p_0}{P}=\frac{\Lambda^{1/b}}{A}=\frac{\alpha+\beta T}{RT}\,\Lambda^{1/b}
+\quad\Longrightarrow\quad
+\ln P=\ln p_0-\Big(\frac{\alpha}{R}\,\frac1T+\frac{\beta}{R}\Big)\Lambda^{1/b}.
+\]
+At fixed $n_a$, $\Lambda$ is constant, so
+$\left[\partial\ln P/\partial(1/T)\right]_{n_a}=-(\alpha/R)\Lambda^{1/b}$ and
+$\Delta H=\alpha\Lambda^{1/b}$. The entropic parameter $\beta$ cancels out.
+\end{proof}
+
+\begin{lemma}[Derivatives of the isotherm]\label{lem:deriv}
+\begin{equation}\label{eq:dndP}
+\left(\frac{\partial n_a}{\partial P}\right)_T
+=n_a\,\frac{b\,A^b\ln^{b-1}(p_0/P)}{P},
+\qquad
+\frac{\dd\Delta H}{\Delta H}=-\frac{1}{b\,\ln(n_0/n_a)}\,\frac{\dd n_a}{n_a}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+The first follows by differentiating \eqref{eq:MDA} with respect to $P$, with
+$\partial\ln(p_0/P)/\partial P=-1/P$. The second by differentiating \eqref{eq:dH}:
+$\dd\Delta H=\frac{\alpha}{b}\Lambda^{1/b-1}\dd\Lambda$ with $\dd\Lambda=-\dd n_a/n_a$.
+\end{proof}
+
+\begin{remark}
+For $b=2$ and $n_a\simeq 9$ mol/kg (end of charge, Test 13),
+$\dd\Delta H/\Delta H\simeq-0.24\,\dd n_a/n_a$: the isosteric heat is only weakly
+sensitive to the local loading.
+\end{remark}
+
+\subsection{Boundary conditions}
+
+Symmetry on the axis and heat exchange with the surroundings (bath at $T_\infty$)
+through the wall and the external film:
+\begin{align}
+\frac{\partial T}{\partial r}\Big|_{r=0}&=0, &
+-\keff\frac{\partial T}{\partial r}\Big|_{r=R}&=U_r\,(T-T_\infty),\label{eq:bc_r}\\
+\keff\frac{\partial T}{\partial z}\Big|_{z=0}&=U_z\,(T-T_\infty), &
+-\keff\frac{\partial T}{\partial z}\Big|_{z=L}&=U_z\,(T-T_\infty),\label{eq:bc_z}
+\end{align}
+where $U=\big[(e/2)/k_w+1/h\big]^{-1}$ is the series wall--bath conductance.
+
+\section{Assumptions}
+
+\begin{hypothesis}[retained from the 1D model]\label{H:base}
+Local adsorption equilibrium, ideal gas, uniform pressure in the bed, constant
+thermophysical properties, axial symmetry.
+\end{hypothesis}
+
+\begin{hypothesis}[pseudo-steady state]\label{H:pseudo}
+At the instant of the thermal peak $t^*$ the accumulation term is negligible:
+$\rc\,\partial T/\partial t\simeq 0$.
+\end{hypothesis}
+
+\begin{hypothesis}[frozen source]\label{H:source}
+The sources are evaluated at $t^*$ and treated as constant in time. Since the pressure
+is uniform (\ref{H:base}), the source does not depend on $z$:
+\begin{equation}\label{eq:q}
+q(r)=\rho_s(1-\varepsilon_b)\,\Delta H\big(n_a(r)\big)\,\frac{\partial n_a}{\partial t}(r)\Big|_{t^*}
++\varepsilon_b\,\frac{\dd P}{\dd t}\Big|_{t^*}.
+\end{equation}
+In Solution 1, $q$ is uniform; in Solution 2 it depends on $r$.
+\end{hypothesis}
+
+\begin{hypothesis}[inlet gas enthalpy]\label{H:pi2}
+The term $(\dot m\hat c_{pg}/V)(T_{H_2}-T)g(z)$ is neglected.
+\end{hypothesis}
+
+\begin{hypothesis}[boundary conditions]\label{H:bc}
+Solution 1: imposed temperature $T=T_w$ on all walls (the limit $U_r,U_z\to\infty$ of
+\eqref{eq:bc_r}--\eqref{eq:bc_z}), where $T_w$ is the bed temperature at $r=R$ at time
+$t^*$. Solution 2: Robin conditions \eqref{eq:bc_r}--\eqref{eq:bc_z}.
+\end{hypothesis}
+
+\begin{remark}[justification of \ref{H:pseudo}]\label{rem:pseudo}
+Problem \eqref{eq:balance} with \ref{H:source}--\ref{H:bc} is linear with constant
+coefficients. Let $\theta_{qs}(t)$ be the steady solution with the source at time $t$,
+and $e=T-T_{\mathrm{ref}}-\theta_{qs}$. Then
+$\rc\,\partial_t e=\keff\nabla^2e-\rc\,\partial_t\theta_{qs}$ with homogeneous boundary
+conditions. Projecting onto the eigenfunctions of the operator (eigenvalues
+$\lambda_j/R^2$, time constants $\tau_j=R^2/(\alpha_{\mathrm{eff}}\lambda_j)$,
+$\alpha_{\mathrm{eff}}=\keff/\rc$):
+\[
+e_j(t)=e_j(0)\,e^{-t/\tau_j}-\int_0^t e^{-(t-s)/\tau_j}\,\dot\theta_{qs,j}(s)\dd s
+\quad\Longrightarrow\quad
+|e_j(t)|\le|e_j(0)|\,e^{-t/\tau_j}+\tau_j\sup_s|\dot\theta_{qs,j}|.
+\]
+The relative error is therefore of order $e^{-t^*/\tau_1}+\tau_1/t_q$, where $t_q$ is
+the time scale over which the source changes. For Test 13
+($\alpha_{\mathrm{eff}}=1.6\times10^{-6}$ m$^2$/s, $R^2/\alpha_{\mathrm{eff}}=1376$ s),
+$\tau_1\simeq238$ s with Dirichlet conditions ($\lambda_1=\mu_1^2=5.78$) and
+$\tau_1\simeq382$ s with $\Bir=3.9$: after $3\tau_1$ the initial transient is below 5\%,
+consistent with the pseudo-steady state observed from $\approx800$ s. If at $t^*$ the
+bed is still heating roughly uniformly at a rate $\dot{\bar T}$, the uniform part of
+the accumulation can be moved into the source, $q\to q-\rc\,\dot{\bar T}$, without
+changing anything that follows.
+\end{remark}
+
+\begin{remark}[justification of \ref{H:pi2}]\label{rem:pi2}
+The steady state does not remove this term: in dimensionless form its coefficient is
+$\Pi=(\dot m/V)\hat c_{pg}R^2/\keff$ ($=0.61$ in Test 13), which does not depend on the
+charging time. It is neglected because (i) it is small: $1.0$ kJ against $31.5$ kJ of
+heat of adsorption over the charge; locally, at the peak, it is at most $\pm1$ kW/m$^3$
+against $q\approx12$--$16$ kW/m$^3$; (ii) neglecting it is conservative: with
+$T_w<T_{H_2}<T(0)$ it cools the core and heats the periphery, so it reduces $\Delta T$;
+dropping it overestimates $T_{\max}$. If it is retained with $g\equiv1$, all the
+formulas below remain valid with $\mu_n^2\to\mu_n^2+\Pi$ and $\Pi\,\Theta_{H_2}$ added
+to the dimensionless source.
+\end{remark}
+
+\section{Reduced problem and non-dimensionalisation}
+
+With \ref{H:base}--\ref{H:pi2}, equation \eqref{eq:balance} becomes
+\begin{equation}\label{eq:poisson}
+\keff\left[\frac{1}{r}\frac{\partial}{\partial r}\!\left(r\frac{\partial T}{\partial r}\right)
++\frac{\partial^2 T}{\partial z^2}\right]+q(r)=0 .
+\end{equation}
+We introduce
+\begin{equation}\label{eq:nondim}
+\xi=\frac rR,\qquad \eta=\frac zL,\qquad \varepsilon=\frac RL,\qquad
+\Theta=\frac{\keff\,(T-T_{\mathrm{ref}})}{q_{\mathrm{ref}}R^2},\qquad
+s(\xi)=\frac{q(R\xi)}{q_{\mathrm{ref}}},
+\end{equation}
+with $T_{\mathrm{ref}}=T_w$ (Solution 1) or $T_\infty$ (Solution 2), and $q_{\mathrm{ref}}$
+a reference value of the source (e.g.\ its mean). Since $\partial_r=R^{-1}\partial_\xi$
+and $\partial_z=L^{-1}\partial_\eta$, dividing \eqref{eq:poisson} by $q_{\mathrm{ref}}$
+gives
+\begin{equation}\label{eq:poisson_nd}
+\boxed{\;\frac{1}{\xi}\frac{\partial}{\partial\xi}\!\left(\xi\frac{\partial\Theta}{\partial\xi}\right)
++\varepsilon^2\frac{\partial^2\Theta}{\partial\eta^2}=-s(\xi)\;}
+\end{equation}
+Conditions \eqref{eq:bc_r}--\eqref{eq:bc_z} become, with $\Bir=U_rR/\keff$ and
+$\BiL=U_zL/\keff$,
+\begin{equation}\label{eq:bc_nd}
+\begin{aligned}
+&\partial_\xi\Theta(0,\eta)=0, &&\partial_\xi\Theta(1,\eta)=-\Bir\,\Theta(1,\eta),\\
+&\partial_\eta\Theta(\xi,0)=\BiL\,\Theta(\xi,0), &&\partial_\eta\Theta(\xi,1)=-\BiL\,\Theta(\xi,1).
+\end{aligned}
+\end{equation}
+
+\begin{remark}
+The scale $q_{\mathrm{ref}}R^2/\keff$ is the natural one for the steady problem: no
+temperature scale is needed. Compared with the transient form based on
+$\Theta'=(T-T_\infty)/(T_{\mathrm{scale}}-T_\infty)$, one has $\Theta'=S\,\Theta$ with
+$S=(\pi_1+\pi_3)/\mathrm{Fo}=q_{\mathrm{ref}}R^2/[\keff(T_{\mathrm{scale}}-T_\infty)]$.
+\end{remark}
+
+\subsection*{Three Bessel integrals}
+
+\begin{lemma}\label{lem:bessel}
+For every $\mu>0$:
+\begin{align}
+&\int_0^1\xi J_0(\mu\xi)\dd\xi=\frac{J_1(\mu)}{\mu},\label{eq:int1}\\
+&\int_0^1\xi\,J_0^2(\mu\xi)\dd\xi=\frac12\left[J_0^2(\mu)+J_1^2(\mu)\right],\label{eq:int2}\\
+&\int_0^1\xi^3J_0(\mu\xi)\dd\xi=\frac{J_1(\mu)}{\mu}-\frac{2J_2(\mu)}{\mu^2}.\label{eq:int3}
+\end{align}
+\end{lemma}
+\begin{proof}
+Set $x=\mu\xi$. \eqref{eq:int1}: from $(xJ_1)'=xJ_0$.
+\eqref{eq:int2}: using $x^2J_0''=-xJ_0'-x^2J_0$ one checks
+$\frac{\dd}{\dd x}\big[x^2(J_0'^2+J_0^2)\big]=2xJ_0^2$; integrating over $[0,\mu]$, with
+$J_0'=-J_1$, gives $\int_0^\mu xJ_0^2\dd x=\tfrac{\mu^2}{2}[J_0^2(\mu)+J_1^2(\mu)]$.
+\eqref{eq:int3}: by parts, with $(xJ_1)'=xJ_0$ and $(x^2J_2)'=x^2J_1$,
+$\int x^3J_0\dd x=x^3J_1-2x^2J_2$.
+\end{proof}
+
+\section{Solution 1: uniform source and imposed wall temperature}
+
+Problem (P1): equation \eqref{eq:poisson_nd} with $s\equiv1$ and
+\begin{equation}\label{eq:P1}
+\partial_\xi\Theta(0,\eta)=0,\qquad\Theta(1,\eta)=0,\qquad\Theta(\xi,0)=\Theta(\xi,1)=0 .
+\end{equation}
+
+\subsection{Radial eigenfunctions}
+
+\begin{lemma}\label{lem:radD}
+The Sturm--Liouville problem
+$(\xi\varphi')'+\mu^2\xi\varphi=0$, $\varphi$ bounded at $\xi=0$, $\varphi(1)=0$, has
+eigenvalues $\mu_n$, $n\ge1$, the roots of
+\begin{equation}\label{eq:eigD}
+J_0(\mu_n)=0\qquad(\mu_1=2.405,\ \mu_2=5.520,\ \mu_3=8.654,\dots)
+\end{equation}
+and eigenfunctions $\varphi_n=J_0(\mu_n\xi)$, orthogonal with weight $\xi$:
+\begin{equation}\label{eq:orthD}
+\int_0^1\xi\,J_0(\mu_n\xi)J_0(\mu_m\xi)\dd\xi=N_n\,\delta_{nm},\qquad N_n=\tfrac12J_1^2(\mu_n).
+\end{equation}
+The set $\{\varphi_n\}$ is a complete basis of $L^2_\xi(0,1)$.
+\end{lemma}
+\begin{proof}
+With $x=\mu\xi$ the equation is Bessel's equation of order zero, with general solution
+$aJ_0(\mu\xi)+bY_0(\mu\xi)$. $Y_0$ diverges logarithmically at $0$, so $b=0$; the
+condition at $\xi=1$ gives \eqref{eq:eigD}. For $n\ne m$, multiplying the equation for
+$\varphi_n$ by $\varphi_m$ and vice versa, subtracting and integrating:
+$(\mu_m^2-\mu_n^2)\int_0^1\xi\varphi_n\varphi_m\dd\xi=\big[\xi(\varphi_n\varphi_m'-\varphi_m\varphi_n')\big]_0^1=0$,
+since the bracket vanishes at $0$ because of the factor $\xi$ and at $1$ because
+$\varphi_n(1)=\varphi_m(1)=0$. The norm follows from \eqref{eq:int2} with $J_0(\mu_n)=0$.
+Completeness is the general result for Sturm--Liouville problems with a regular
+singular point at $\xi=0$.
+\end{proof}
+
+\subsection{Projection and axial problem}
+
+\begin{proposition}\label{prop:projD}
+Let $\Theta$ be the (regular) solution of (P1) and
+\begin{equation}\label{eq:fn_def}
+f_n(\eta)=\frac{1}{N_n}\int_0^1\xi\,\Theta(\xi,\eta)\,J_0(\mu_n\xi)\dd\xi .
+\end{equation}
+Then
+\begin{equation}\label{eq:odeD}
+\varepsilon^2f_n''-\mu_n^2f_n=-c_n,\qquad f_n(0)=f_n(1)=0,\qquad
+c_n=\frac{2}{\mu_nJ_1(\mu_n)} .
+\end{equation}
+\end{proposition}
+\begin{proof}
+Multiply \eqref{eq:poisson_nd} by $\xi J_0(\mu_n\xi)$, integrate over $[0,1]$ and divide
+by $N_n$.
+\emph{Radial term.} Integrating by parts twice, with $\varphi_n=J_0(\mu_n\xi)$:
+\[
+\int_0^1\varphi_n(\xi\Theta_\xi)_\xi\dd\xi
+=\big[\xi\varphi_n\Theta_\xi-\xi\varphi_n'\Theta\big]_0^1+\int_0^1\Theta(\xi\varphi_n')'\dd\xi
+=-\mu_n^2\int_0^1\xi\Theta\varphi_n\dd\xi .
+\]
+The boundary term vanishes: at $\xi=0$ because of the factor $\xi$, at $\xi=1$ because
+$\varphi_n(1)=0$ and $\Theta(1,\eta)=0$. This term therefore gives $-\mu_n^2f_n$.
+\emph{Axial term.} Differentiating under the integral sign gives $\varepsilon^2f_n''$.
+\emph{Source.} By \eqref{eq:int1}, $\frac{1}{N_n}\int_0^1\xi\varphi_n\dd\xi
+=\frac{2}{J_1^2(\mu_n)}\frac{J_1(\mu_n)}{\mu_n}=c_n$.
+The conditions in $\eta$ follow from $\Theta(\xi,0)=\Theta(\xi,1)=0$.
+\end{proof}
+
+\begin{remark}
+The projection \eqref{eq:fn_def} turns the PDE into a family of independent ODEs
+without differentiating the series term by term: the step is rigorous because it is
+applied to $\Theta$ and not to its expansion.
+\end{remark}
+
+\subsection{Solution}
+
+\begin{lemma}\label{lem:odeD}
+Problem \eqref{eq:odeD} has the unique solution
+\begin{equation}\label{eq:fnD}
+f_n(\eta)=\frac{c_n}{\mu_n^2}\left[1-\frac{\cosh\!\big(a_n(\eta-\frac12)\big)}{\cosh(a_n/2)}\right],
+\qquad a_n=\frac{\mu_n}{\varepsilon}=\frac{\mu_nL}{R}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+The general solution is $f_n=c_n/\mu_n^2+A\cosh(a_nx)+B\sinh(a_nx)$, $x=\eta-\frac12$.
+Imposing $f_n=0$ at $x=\pm\frac12$ and subtracting the two conditions gives
+$2B\sinh(a_n/2)=0$, hence $B=0$; adding them, $A=-c_n/[\mu_n^2\cosh(a_n/2)]$.
+Uniqueness: the difference $d$ of two solutions satisfies $\varepsilon^2d''=\mu_n^2d$,
+$d(0)=d(1)=0$; multiplying by $d$ and integrating,
+$-\varepsilon^2\int_0^1d'^2-\mu_n^2\int_0^1d^2=0$, hence $d\equiv0$.
+\end{proof}
+
+\begin{theorem}[Solution 1]\label{thm:sol1}
+The solution of (P1) is
+\begin{equation}\label{eq:sol1}
+\boxed{\;\Theta(\xi,\eta)=\sum_{n=1}^\infty\frac{2}{\mu_n^3J_1(\mu_n)}
+\left[1-\frac{\cosh\!\big(a_n(\eta-\frac12)\big)}{\cosh(a_n/2)}\right]J_0(\mu_n\xi)\;}
+\end{equation}
+and, in dimensional variables, with $k_n=\mu_n/R$,
+\begin{equation}\label{eq:sol1dim}
+T(r,z)=T_w+\frac{qR^2}{\keff}\sum_{n=1}^\infty\frac{2}{\mu_n^3J_1(\mu_n)}
+\left[1-\frac{\cosh\!\big(k_n(z-L/2)\big)}{\cosh(k_nL/2)}\right]J_0\!\Big(\mu_n\frac rR\Big).
+\end{equation}
+The series converges absolutely and uniformly on $[0,1]^2$.
+\end{theorem}
+\begin{proof}
+By the completeness in Lemma~\ref{lem:radD}, $\Theta(\cdot,\eta)=\sum_nf_n(\eta)J_0(\mu_n\xi)$
+with $f_n$ given by \eqref{eq:fn_def}, which by Proposition~\ref{prop:projD} and
+Lemma~\ref{lem:odeD} coincide with \eqref{eq:fnD}; moreover $c_n/\mu_n^2=2/(\mu_n^3J_1(\mu_n))$.
+Convergence: $|J_0|\le1$, the square bracket lies in $[0,1]$ and, asymptotically,
+$\mu_n\sim(n-\frac14)\pi$ and $|J_1(\mu_n)|\sim\sqrt{2/(\pi\mu_n)}$, so the coefficients
+decay as $n^{-5/2}$ and the Weierstrass M-test applies.
+\end{proof}
+
+\begin{corollary}[Design quantities]
+The maximum, located by symmetry at $\eta=\frac12$ on the axis, and the volume mean are
+\begin{align}
+\Delta T_{\max}&=\frac{qR^2}{\keff}\sum_{n}\frac{2}{\mu_n^3J_1(\mu_n)}
+\left[1-\frac{1}{\cosh(a_n/2)}\right],\label{eq:Tmax1}\\
+\bar T-T_w&=\frac{qR^2}{\keff}\sum_n\frac{4}{\mu_n^4}
+\left[1-\frac{\tanh(a_n/2)}{a_n/2}\right].\label{eq:Tmean1}
+\end{align}
+\end{corollary}
+\begin{proof}
+\eqref{eq:Tmax1}: evaluate \eqref{eq:sol1dim} at $r=0$, $z=L/2$. \eqref{eq:Tmean1}:
+$\bar\Theta=\int_0^1\!\int_0^12\xi\,\Theta\dd\xi\dd\eta$; by \eqref{eq:int1}
+$\int_0^12\xi J_0(\mu_n\xi)\dd\xi=2J_1(\mu_n)/\mu_n$, and
+$\int_0^1\cosh(a_n(\eta-\frac12))\dd\eta=\frac{2}{a_n}\sinh\frac{a_n}{2}$.
+\end{proof}
+
+\subsection{Checks}
+
+\begin{proposition}[Infinite-cylinder limit]\label{prop:limit}
+For $\varepsilon\to0$ ($L/R\to\infty$), at fixed $\eta\in(0,1)$,
+$\Theta(\xi,\eta)\to(1-\xi^2)/4$, the solution of $\xi^{-1}(\xi\Theta')'=-1$, $\Theta(1)=0$.
+\end{proposition}
+\begin{proof}
+For $a_n\to\infty$ the ratio of hyperbolic cosines tends to $0$, so
+$\Theta\to\sum_n(c_n/\mu_n^2)J_0(\mu_n\xi)$. The Fourier--Bessel coefficients of
+$(1-\xi^2)/4$ are, by \eqref{eq:int1} and \eqref{eq:int3},
+\[
+\frac{1}{4N_n}\int_0^1\xi(1-\xi^2)J_0(\mu_n\xi)\dd\xi
+=\frac{2}{J_1^2(\mu_n)}\cdot\frac14\cdot\frac{2J_2(\mu_n)}{\mu_n^2}
+=\frac{2}{\mu_n^3J_1(\mu_n)}=\frac{c_n}{\mu_n^2},
+\]
+where we used $J_2(\mu_n)=2J_1(\mu_n)/\mu_n-J_0(\mu_n)=2J_1(\mu_n)/\mu_n$.
+\end{proof}
+
+\begin{remark}
+Consequently $\Delta T_{\max}\to qR^2/(4\keff)$ and, since $\sum_n4/\mu_n^4=1/8$,
+$\bar T-T_w\to qR^2/(8\keff)$. Solution \eqref{eq:sol1} coincides with the steady part
+of the transient double-series solution in the limit $\Bir,\BiL\to\infty$, $g\equiv1$,
+$\Pi=0$: the inner sum over the axial modes $\sin(m\pi\eta)$ is the Fourier sine series
+of $f_n(\eta)$, which here is summed in closed form. Numerical check: for $L/D=1$ the
+centre value is $\Theta(0,\frac12)=0.20066$, both from \eqref{eq:sol1} and from finite
+differences.
+\end{remark}
+
+\begin{remark}[numerical evaluation]
+For large $a_n$, $\cosh$ overflows; with $x=\eta-\frac12$ use the stable form
+$\cosh(a x)/\cosh(a/2)=\big[e^{a(|x|-1/2)}+e^{-a(|x|+1/2)}\big]/(1+e^{-a})$.
+About 20 terms suffice at the centre; near $\xi=1$ convergence is slower
+($\sim50$ terms for a $0.03\%$ error at $\xi=0.98$).
+\end{remark}
+
+\section{Solution 2: Robin conditions and radial source}
+
+Problem (P2): equation \eqref{eq:poisson_nd} with continuous $s=s(\xi)$, conditions
+\eqref{eq:bc_nd}, $T_{\mathrm{ref}}=T_\infty$, $\Bir>0$, $\BiL\ge0$.
+
+\subsection{Radial eigenfunctions with a Robin condition}
+
+\begin{lemma}\label{lem:radR}
+The problem $(\xi\varphi')'+\mu^2\xi\varphi=0$, $\varphi$ bounded at $0$,
+$\varphi'(1)=-\Bir\,\varphi(1)$, has eigenvalues $0<\mu_1<\mu_2<\dots$, the roots of
+\begin{equation}\label{eq:eigR}
+\mu_n\,J_1(\mu_n)=\Bir\,J_0(\mu_n),
+\end{equation}
+and eigenfunctions $J_0(\mu_n\xi)$, orthogonal with weight $\xi$ and norm
+\begin{equation}\label{eq:normR}
+N_n=\frac12\left[J_0^2(\mu_n)+J_1^2(\mu_n)\right]
+=\frac{J_0^2(\mu_n)\,(\mu_n^2+\Bir^2)}{2\mu_n^2}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+As in Lemma~\ref{lem:radD}, $\varphi=J_0(\mu\xi)$; with $\varphi'(1)=-\mu J_1(\mu)$ the
+Robin condition gives \eqref{eq:eigR}. In the orthogonality argument the boundary term
+at $\xi=1$ is $\varphi_n\varphi_m'-\varphi_m\varphi_n'=-\Bir\varphi_n\varphi_m+\Bir\varphi_m\varphi_n=0$.
+The norm follows from \eqref{eq:int2}; the second form from $J_1(\mu_n)=\Bir J_0(\mu_n)/\mu_n$.
+\end{proof}
+
+\begin{remark}
+For $\Bir\to\infty$, \eqref{eq:eigR} tends to $J_0(\mu_n)=0$ and Lemma~\ref{lem:radD} is
+recovered. For $\Bir\to0$, $\mu_1\to0$: with $\Bir=\BiL=0$ (adiabatic bed) there is no
+steady solution with a positive source.
+\end{remark}
+
+\subsection{Projection and axial problem}
+
+\begin{proposition}\label{prop:projR}
+With $f_n$ defined as in \eqref{eq:fn_def} (norm \eqref{eq:normR}) and
+\begin{equation}\label{eq:sn}
+\hat s_n=\frac{1}{N_n}\int_0^1\xi\,s(\xi)\,J_0(\mu_n\xi)\dd\xi,
+\end{equation}
+one has
+\begin{equation}\label{eq:odeR}
+\varepsilon^2f_n''-\mu_n^2f_n=-\hat s_n,\qquad
+f_n'(0)=\BiL\,f_n(0),\qquad f_n'(1)=-\BiL\,f_n(1).
+\end{equation}
+For a uniform source ($s\equiv1$): $\hat s_n=2J_1(\mu_n)/\big[\mu_n(J_0^2(\mu_n)+J_1^2(\mu_n))\big]$.
+\end{proposition}
+\begin{proof}
+As in Proposition~\ref{prop:projD}. The only difference is the boundary term at $\xi=1$:
+$\big[\xi\varphi_n\Theta_\xi-\xi\varphi_n'\Theta\big]_{\xi=1}
+=\Theta(1,\eta)\big[-\Bir J_0(\mu_n)+\mu_nJ_1(\mu_n)\big]=0$
+by \eqref{eq:eigR}. The conditions in $\eta$ follow by projecting the last two
+conditions in \eqref{eq:bc_nd}; the uniform case follows from \eqref{eq:int1} and
+\eqref{eq:normR}.
+\end{proof}
+
+\begin{lemma}\label{lem:odeR}
+Problem \eqref{eq:odeR} has the unique solution
+\begin{equation}\label{eq:fnR}
+f_n(\eta)=\frac{\hat s_n}{\mu_n^2}\,\Phi_n(\eta),\qquad
+\Phi_n(\eta)=1-\frac{\BiL\cosh\!\big(a_n(\eta-\frac12)\big)}
+{a_n\sinh(a_n/2)+\BiL\cosh(a_n/2)},\qquad a_n=\frac{\mu_n}{\varepsilon}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Let $p=\hat s_n/\mu_n^2$, $x=\eta-\frac12$, $f=p+A\cosh(a x)+B\sinh(a x)$ (index $n$
+dropped), $C=\cosh(a/2)$, $S=\sinh(a/2)$. The conditions at $\eta=1$ and $\eta=0$ read
+\[
+aAS+aBC=-\BiL\,(p+AC+BS),\qquad -aAS+aBC=\BiL\,(p+AC-BS).
+\]
+Adding: $B\,(aC+\BiL S)=0$, so $B=0$. Subtracting:
+$A\,(aS+\BiL C)=-\BiL\,p$, which gives \eqref{eq:fnR}.
+Uniqueness: the difference $d$ of two solutions satisfies $\varepsilon^2d''=\mu_n^2d$
+with the homogeneous conditions; multiplying by $d$ and integrating by parts,
+$-\varepsilon^2\BiL\big[d(0)^2+d(1)^2\big]-\varepsilon^2\int_0^1d'^2-\mu_n^2\int_0^1d^2=0$,
+hence $d\equiv0$.
+\end{proof}
+
+\begin{theorem}[Solution 2]\label{thm:sol2}
+The solution of (P2) is
+\begin{equation}\label{eq:sol2}
+\boxed{\;\Theta(\xi,\eta)=\sum_{n=1}^\infty\frac{\hat s_n}{\mu_n^2}\,\Phi_n(\eta)\,J_0(\mu_n\xi)\;}
+\end{equation}
+with $\mu_n$ from \eqref{eq:eigR}, $\hat s_n$ from \eqref{eq:sn} and $\Phi_n$ from
+\eqref{eq:fnR}. In dimensional variables
+\[
+T(r,z)=T_\infty+\frac{q_{\mathrm{ref}}R^2}{\keff}\,\Theta\!\left(\frac rR,\frac zL\right).
+\]
+\end{theorem}
+\begin{proof}
+Identical to that of Theorem~\ref{thm:sol1}, using Lemmas~\ref{lem:radR}, \ref{lem:odeR}
+and Proposition~\ref{prop:projR}.
+\end{proof}
+
+\begin{remark}[limits and checks]\label{rem:limR}
+(i) $\BiL\to\infty$: $\Phi_n\to1-\cosh(a_n(\eta-\frac12))/\cosh(a_n/2)$ (end caps at
+$T_\infty$). (ii) $\Bir,\BiL\to\infty$ with $s\equiv1$: \eqref{eq:sol1} is recovered.
+(iii) $\BiL=0$ (adiabatic end caps): $\Phi_n\equiv1$, the solution does not depend on
+$\eta$ and, for $s\equiv1$, coincides with the 1D steady state
+$\Theta=(1-\xi^2)/4+1/(2\Bir)$. (iv) Comparison with finite differences for
+$L/D\in\{0.5,\,1,\,3.85\}$, $\Bir=3.9$, $\BiL\in\{1,2,8\}$ gives discrepancies below
+$0.002\%$.
+\end{remark}
+
+\begin{corollary}
+Maximum (axis, mid-plane) and axial mean:
+\begin{align}
+\Phi_n\big(\tfrac12\big)&=1-\frac{\BiL}{a_n\sinh(a_n/2)+\BiL\cosh(a_n/2)},\label{eq:Phimax}\\
+\bar\Phi_n=\int_0^1\Phi_n\dd\eta&=1-\frac{2\BiL\sinh(a_n/2)}{a_n\big[a_n\sinh(a_n/2)+\BiL\cosh(a_n/2)\big]}.\label{eq:Phimean}
+\end{align}
+\end{corollary}
+\begin{proof}
+Direct evaluation of \eqref{eq:fnR}, with
+$\int_0^1\cosh(a_n(\eta-\frac12))\dd\eta=\frac{2}{a_n}\sinh\frac{a_n}{2}$.
+\end{proof}
+
+\begin{remark}[numerical evaluation]
+$\Phi_n$ must also be evaluated in a stable form. With $E_n=e^{-a_n}$ and
+$D_n=a_n(1-E_n)+\BiL(1+E_n)$:
+\[
+\Phi_n\big(\tfrac12\big)=1-\frac{2\BiL\,e^{-a_n/2}}{D_n},\qquad
+\bar\Phi_n=1-\frac{2\BiL(1-E_n)}{a_nD_n}.
+\]
+\end{remark}
+
+\subsection{Radial source with \texorpdfstring{$\Delta H(n_a)$}{Delta H(na)}: semi-analytical solution}
+
+\begin{hypothesis}[source depending on $r$ only]\label{H:radial}
+In \eqref{eq:q}, loading and adsorption rate are evaluated with the axially averaged
+temperature $\bar T(\xi)=\int_0^1T(\xi,\eta)\dd\eta$. Retaining the dependence on $\eta$
+as well would require projecting $s(\xi,\eta)$ onto a product basis (double series).
+\end{hypothesis}
+
+\paragraph{Source model.}
+At time $t^*$ the following are known: the pressure $P^*$, its rate $\dot P^*$ and the
+mean adsorption rate $\dot{\bar n}_a=\int_0^12\xi\,\partial_tn_a\dd\xi$ (from the code
+that computes it). We set
+\begin{align}
+n_a(\xi)&=n_a\big(P^*,\bar T(\xi)\big)\quad\text{from \eqref{eq:MDA}},\label{eq:na_xi}\\
+\Delta H(\xi)&=\alpha\,\big[\ln\big(n_0/n_a(\xi)\big)\big]^{1/b}\quad\text{from \eqref{eq:dH}},\label{eq:dH_xi}\\
+\partial_tn_a(\xi)&=\dot{\bar n}_a\,w(\xi),\qquad
+w(\xi)=\frac{(\partial n_a/\partial P)_T\big|_{\bar T(\xi)}}
+{\int_0^12\xi'\,(\partial n_a/\partial P)_T\big|_{\bar T(\xi')}\dd\xi'}\quad\text{from \eqref{eq:dndP}},\label{eq:w}\\
+q(\xi)&=\rho_s(1-\varepsilon_b)\,\Delta H(\xi)\,\partial_tn_a(\xi)+\varepsilon_b\dot P^*.\label{eq:q_xi}
+\end{align}
+The normalisation of $w$ guarantees $\int_0^12\xi\,\partial_tn_a\dd\xi=\dot{\bar n}_a$:
+the adsorbed mass per unit time is the one given by the external code.
+
+\begin{remark}
+By the chain rule,
+$\partial_tn_a=(\partial n_a/\partial P)_T\dot P+(\partial n_a/\partial T)_P\,\partial_tT$.
+Equation \eqref{eq:w} keeps the first term (adsorption driven by the uniform pressure
+ramp) and neglects the second, consistently with \ref{H:pseudo}. If at the peak the
+centre is still heating faster than the wall, $\partial_tn_a$ on the axis is slightly
+overestimated.
+\end{remark}
+
+\paragraph{Fixed-point iteration.}
+Since $q$ depends on $\bar T$, which depends on $q$ through \eqref{eq:sol2}, we solve
+\begin{equation}\label{eq:fixedpoint}
+\bar T=\mathcal T[\bar T],\qquad
+\mathcal T[\bar T](\xi)=T_\infty+\frac{q_{\mathrm{ref}}R^2}{\keff}\sum_n
+\frac{\hat s_n[\bar T]}{\mu_n^2}\,\bar\Phi_n\,J_0(\mu_n\xi),
+\end{equation}
+with the algorithm:
+\begin{enumerate}[label=\arabic*.]
+\item $k=0$: uniform source $s^{(0)}\equiv1$, with
+  $q_{\mathrm{ref}}=\rho_s(1-\varepsilon_b)\Delta H(\bar n_a)\,\dot{\bar n}_a+\varepsilon_b\dot P^*$.
+\item Compute $\hat s_n^{(k)}$ from \eqref{eq:sn} (trapezoidal rule on a fine radial
+  grid) and $\bar T^{(k)}(\xi)$ from \eqref{eq:fixedpoint}.
+\item Update $n_a$, $\Delta H$, $w$ and $s^{(k+1)}=q/q_{\mathrm{ref}}$ with
+  \eqref{eq:na_xi}--\eqref{eq:q_xi}.
+\item Repeat from step 2 until $|\bar T^{(k+1)}(0)-\bar T^{(k)}(0)|<\mathrm{tol}$
+  (e.g.\ $10^{-2}$ K).
+\end{enumerate}
+At convergence the full field $T(\xi,\eta)$ follows from \eqref{eq:sol2} with the last
+$\hat s_n$.
+
+\begin{remark}[convergence]
+The map $\mathcal T$ depends on $\bar T$ only through $\Delta H$ and $w$, both weakly
+sensitive to temperature (Lemma~\ref{lem:deriv}): in practice it is a contraction and
+2--3 iterations suffice. For Test 13 ($P^*=9.27$ MPa, $L/D=3.85$, $\Bir=3.9$ and,
+assuming the same conductance on the end caps, $\BiL=30$) the iteration converges in two
+steps: $\Delta H$ on the axis is 2\% higher than at the wall, but $\partial_tn_a$ is
+lower, so the source varies by about 1.5\% and the centre temperature changes by
+$0.06$ K ($0.2\%$ of the temperature rise) with respect to the uniform source.
+\end{remark}
+
+\begin{remark}[truncation]
+If $s(\xi)$ varies rapidly near $\xi=1$, the coefficients $\hat s_n$ decay more slowly
+and more terms are needed: convergence should be checked at $\xi=1$, where the
+truncation error is largest.
+\end{remark}
+
+\end{document}
