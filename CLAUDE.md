@@ -100,9 +100,13 @@ Model B (Bi_L = Bi_r·L/R with the same U). Output ΔT_max(L/D) and the L/D (or 
 
 ## Hard constraints
 
-- **Do not modify `HydrogenAdsorption.jl`.** Only read its outputs (CSV files). Path to its
-  outputs folder: `JULIA_OUTPUTS = ../Kieraan-HydrogenAdsorption.jl-bcb7a29/outputs/` (override with the
-  `JULIA_OUTPUTS` environment variable).
+- **Do not modify `HydrogenAdsorption.jl`.** Only read its outputs (CSV files). The files used
+  are bundled read-only in `data/julia_t13_bcb7a29/` (byte-identical copy of
+  `../Kieraan-HydrogenAdsorption.jl-bcb7a29/outputs/`: charge_temperature_profiles,
+  charge_timeseries_data, charge_mass_profiles, extra/t13_base/summary.csv and meta.txt), which
+  is the default folder of `reference.py`; override with the `JULIA_OUTPUTS` environment
+  variable. Never edit the files in `data/` (a test compares them with the originals when the
+  Julia folder is present); if the Julia run changes, re-copy them.
 - Python 3.11+, numpy, scipy (`scipy.special`), pandas, matplotlib, pytest. No other dependencies.
 - Every numerical claim that goes into the report must come from a script or test in this repo.
 
@@ -123,6 +127,7 @@ tests/                 pytest: limits, FD agreement, energy balance, known value
 notebooks/results.ipynb  imports the package, makes all figures/tables for the report
 scripts/               make_phase1_results.py (+ phase 1b scripts)
 figures/  results/     generated outputs (committed)
+data/julia_t13_bcb7a29/  bundled Julia reference outputs (read-only)
 docs/                  model_2D_derivation.tex, main.tex
 prototypes/            quick verification scripts already used (reference only)
 requirements.txt
