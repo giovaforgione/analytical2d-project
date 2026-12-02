@@ -11,7 +11,7 @@ against a finite-volume solver and compared with the 1D reference code
 - Transient 2D finite-volume solver (Crank–Nicolson) driven by the Julia source history,
   used to quantify the pseudo-steady assumption vs L/D; computational cost; indicative
   truck-scale design example.
-- Derivation: `docs/model_2D_derivation.tex`; report draft: `docs/main.tex`.
+- Derivation: `docs/model_2D_derivation.tex` (the report is delivered separately).
 
 ## Install
 
@@ -72,6 +72,6 @@ notebooks/      results.ipynb
 results/        generated CSV (committed)
 figures/        generated figures (committed)
 data/           bundled Julia reference outputs (read-only)
-docs/           LaTeX derivation and report
+docs/           LaTeX derivation of the model
 prototypes/     early verification scripts (reference only)
 ```
