@@ -22,3 +22,5 @@ desktop.ini
 *.synctex.gz
 *.toc
 # results/ and figures/ are committed on purpose (cited by the report)
+# personal notes, kept only locally
+docs/FIGURES.md
