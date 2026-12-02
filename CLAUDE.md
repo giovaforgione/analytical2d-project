@@ -21,10 +21,12 @@ fd, reference, study), 60 pytest tests passing, `scripts/make_phase1_results.py`
 3. Computational cost comparison.
 4. Truck-scale design example.
 
-**Phase 2 – later, do NOT implement yet:** `source.py` (loading-dependent ΔH(n_a), radial
-source, fixed-point iteration). It needs the mean adsorption rate ṅ̄_a from a separate code that
-the professor will provide. The `ŝ_n` projection already accepts any s(ξ), so phase 2 only adds
-`source.py`.
+**Phase 2 – implemented (2 Dec 2026) with a provisional rate.** `ndot.py` (ṅ̄_a(t*) provider,
+`ndot_bar(source="julia")`; `source="prof"` raises NotImplementedError until the professor's
+code arrives: swapping the provider changes one line) and `source.py` (ΔH(n_a), q(ξ),
+fixed-point iteration, model B). Model: see "Phase 2 source" below. Results:
+`results/phase2_variable_dH.csv`, check plot `figures/phase2_dH_radial.png`
+(`scripts/make_phase2_results.py`).
 
 ## Phase 1 results (Test 13, t* = 1042 s, mid-plane) – reference values
 
@@ -115,9 +117,10 @@ Model B (Bi_L = Bi_r·L/R with the same U). Output ΔT_max(L/D) and the L/D (or 
 ```
 analytical2d/          python package
   params.py            Test 13 parameters (dataclass) and derived numbers (keff, U, Bi, ...)
-  isotherm.py          modified Dubinin–Astakhov n_a(P,T), ΔH(n_a), (∂n_a/∂P)_T
+  isotherm.py          modified Dubinin–Astakhov n_a(P,T), ΔH(n_a)
   eigen.py             radial eigenvalues μ_n (Dirichlet: J0=0; Robin: μJ1 = Bi_r J0), norms N_n
   series.py            Θ(ξ,η), field T(r,z), ΔT_max, volume/axial means, stable Φ_n
+  ndot.py              bed-average adsorption rate ṅ̄_a(t*) (provider: julia now, prof later)
   source.py            radial source q(ξ) with ΔH(n_a) + fixed-point iteration
   fd.py                finite-volume solver of the same steady problem (verification)
   transient.py         transient 2D finite-volume solver (phase 1b, validation of H1)
@@ -170,15 +173,22 @@ Use 50–100 terms; check convergence at ξ = 1 (slowest).
 **Source (H2):** q = ρs(1−εb) ΔH ∂n_a/∂t + εb dP/dt, evaluated at the peak time t*.
 
 **Isotherm:** n_a = n0 exp[−(RT/(α+βT))^b ln^b(p0/P)];
-ΔH = α [ln(n0/n_a)]^{1/b};
-(∂n_a/∂P)_T = (b n_a/P) (RT/(α+βT))^b ln^{b−1}(p0/P).
+ΔH = α [ln(n0/n_a)]^{1/b}.
 
-**Semi-analytical ΔH(n_a) (model B):** given P*, dP/dt*, mean rate ṅ̄_a:
-1. k = 0: s ≡ 1, q_ref = ρs(1−εb) ΔH(n̄_a) ṅ̄_a + εb dP/dt*.
-2. Compute ŝ_n (trapezoid on a fine ξ grid), then T̄(ξ) = T∞ + (q_ref R²/keff) Σ ŝ_n/μ_n² Φ̄_n J0(μ_n ξ).
-3. n_a(ξ) = n_a(P*, T̄(ξ)); ΔH(ξ); w(ξ) = (∂n_a/∂P)_T / ∫0^1 2ξ (∂n_a/∂P)_T dξ;
-   ∂n_a/∂t = ṅ̄_a w; q(ξ) = ρs(1−εb) ΔH ∂n_a/∂t + εb dP/dt*; s = q/q_ref.
-4. Repeat from 2 until |T̄^{k+1}(0) − T̄^k(0)| < 1e-2 K. Then evaluate the full field.
+**Phase 2 source (model B):** only the heat of adsorption varies with the local loading; the
+adsorption rate is uniform and equal to its bed average ṅ̄_a at t* (mol/(kg_carbon s)).
+
+    n_a(ξ) = n_a(P*, T̄(ξ))                 modified Dubinin–Astakhov isotherm
+    ΔH(ξ)  = α [ln(n0/n_a(ξ))]^{1/b}        (β cancels)
+    q(ξ)   = ρs(1−εb) ΔH(ξ) ṅ̄_a + εb dP/dt*
+    T̄(ξ)   = ∫0^1 T(ξ,η) dη                 axial average
+
+Fixed point: 1. s ≡ 1, q_ref = ρs(1−εb) ΔH(n̄_a) ṅ̄_a + εb dP/dt* (ΔH at the bed-average loading);
+2. ŝ_n (Robin eigenvalues) and T̄(ξ) = T∞ + (q_ref R²/keff) Σ ŝ_n/μ_n² Φ̄_n J0(μ_n ξ);
+3. update n_a(ξ), ΔH(ξ), q(ξ), s = q/q_ref; 4. repeat until max|ΔT̄| < 1e-2 K (≤ 20 iterations).
+P*, dP/dt*, t* as in Phase 1; Bi_r = 3.9, Bi_L = 30 from `params`.
+Optional check, not implemented: distributing the adsorption rate through the isotherm
+(pressure weighting) changes the centre temperature by about 0.1 K.
 
 ## Inputs from the Julia run (reference.py)
 
@@ -219,11 +229,11 @@ U = [(e/2)/kw + 1/h]^{-1} = 35.8 W/(m²K) → Bi_r = 3.90; Bi_L = 30 if the same
 - Sensitivity of ΔT_max (model A) to L/D, ratio to infinite cylinder:
   0.25 → 0.124, 0.5 → 0.406, 1 → 0.803, 2 → 0.982, 3 → 0.998, ≥ 3.85 → 1.000.
   Volume-mean ratio: 0.118, 0.322, 0.601, 0.798, 0.865, 0.895 (3.85), 0.919 (5), 0.960 (10).
-- Semi-analytical iteration, Test 13, model B (Bi_r 3.9, Bi_L 30, P* 9.27 MPa, ṅ̄_a = 7.64e-3 mol/(kg s)):
-  converges in 2 iterations; n_a axis/wall 8.65/9.33 mol/kg; ΔH 4477/4397 J/mol;
-  T(0,½) 308.19 K (uniform) → 308.13 K (variable).
-  (ṅ̄_a here is back-calculated from the 17 K of the slides; the Julia run gives
-  dn̄_a/dt = 7.82e-3 mol/(kg s) and P* = 9.2686 MPa at t*; phase 2 uses the professor's value.)
+- Phase 2, Test 13, model B (Bi_r 3.9, Bi_L 30), provisional Julia rate ṅ̄_a = 7.82e-3 mol/(kg s)
+  (backward stencils 1/3/5 at t*, spread 0.27 %), dP/dt* = 9938 Pa/s: converges in 2 iterations;
+  ΔH axis/wall 4484/4400 J/mol (+1.9 %); q varies by 1.25 % across the radius;
+  T(0,½) 309.60 K (uniform) → 309.67 K (variable), +0.07 K (0.27 % of the rise).
+  Constant ΔH reproduces Phase 1 model B to 1e-10; series vs FD with the converged q(ξ) < 0.1 %.
 
 ## Results needed for the report
 
@@ -243,6 +253,7 @@ Figures: vector PDF, sized for an A4 report column; numbers also saved as CSV in
 Phase 1 is done. Phase 1b: tasks 0 → 4 in order, run the full test suite after each, add tests
 for every new function (H3 option vs FD with the extra term; transient solver conservation and
 convergence; transient steady limit = steady FD), regenerate results with a script in
-`scripts/`, commit and push after each task. Phase 2 (later): source.py iteration → result 4.
+`scripts/`, commit and push after each task. Phase 2: source.py iteration → result 4 (done with
+the provisional Julia rate; rerun `scripts/make_phase2_results.py` with the professor's ṅ̄_a).
 Keep functions small and documented (report Section 3 describes algorithm, numerical method
 and conservation check).

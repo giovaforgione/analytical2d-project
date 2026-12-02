@@ -35,6 +35,7 @@ if they are not found.
 ```
 python scripts/make_phase1_results.py
 python scripts/make_phase1b_results.py        # or e.g. ... 1 2  for selected tasks
+python scripts/make_phase2_results.py         # loading-dependent dH (provisional Julia rate)
 ```
 
 writes the tables to `results/*.csv` and the figures to `figures/*.pdf` (+ `.png`).
@@ -65,7 +66,7 @@ copy is identical to it.
 ## Layout
 
 ```
-analytical2d/   params, isotherm, eigen, series, fd, transient, reference, study
+analytical2d/   params, isotherm, eigen, series, fd, transient, ndot, source, reference, study
 tests/          pytest suite
 scripts/        result generation
 notebooks/      results.ipynb

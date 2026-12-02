@@ -536,7 +536,7 @@ $D_n=a_n(1-E_n)+\BiL(1+E_n)$:
 \subsection{Radial source with \texorpdfstring{$\Delta H(n_a)$}{Delta H(na)}: semi-analytical solution}
 
 \begin{hypothesis}[source depending on $r$ only]\label{H:radial}
-In \eqref{eq:q}, loading and adsorption rate are evaluated with the axially averaged
+In \eqref{eq:q}, the loading (hence $\Delta H$) is evaluated with the axially averaged
 temperature $\bar T(\xi)=\int_0^1T(\xi,\eta)\dd\eta$. Retaining the dependence on $\eta$
 as well would require projecting $s(\xi,\eta)$ onto a product basis (double series).
 \end{hypothesis}
@@ -544,25 +544,17 @@ as well would require projecting $s(\xi,\eta)$ onto a product basis (double seri
 \paragraph{Source model.}
 At time $t^*$ the following are known: the pressure $P^*$, its rate $\dot P^*$ and the
 mean adsorption rate $\dot{\bar n}_a=\int_0^12\xi\,\partial_tn_a\dd\xi$ (from the code
-that computes it). We set
+that computes it). Only the isosteric heat varies with the local loading; the adsorption
+rate is taken uniform and equal to its bed average:
 \begin{align}
 n_a(\xi)&=n_a\big(P^*,\bar T(\xi)\big)\quad\text{from \eqref{eq:MDA}},\label{eq:na_xi}\\
 \Delta H(\xi)&=\alpha\,\big[\ln\big(n_0/n_a(\xi)\big)\big]^{1/b}\quad\text{from \eqref{eq:dH}},\label{eq:dH_xi}\\
-\partial_tn_a(\xi)&=\dot{\bar n}_a\,w(\xi),\qquad
-w(\xi)=\frac{(\partial n_a/\partial P)_T\big|_{\bar T(\xi)}}
-{\int_0^12\xi'\,(\partial n_a/\partial P)_T\big|_{\bar T(\xi')}\dd\xi'}\quad\text{from \eqref{eq:dndP}},\label{eq:w}\\
-q(\xi)&=\rho_s(1-\varepsilon_b)\,\Delta H(\xi)\,\partial_tn_a(\xi)+\varepsilon_b\dot P^*.\label{eq:q_xi}
+q(\xi)&=\rho_s(1-\varepsilon_b)\,\Delta H(\xi)\,\dot{\bar n}_a+\varepsilon_b\dot P^*.\label{eq:q_xi}
 \end{align}
-The normalisation of $w$ guarantees $\int_0^12\xi\,\partial_tn_a\dd\xi=\dot{\bar n}_a$:
-the adsorbed mass per unit time is the one given by the external code.
 
 \begin{remark}
-By the chain rule,
-$\partial_tn_a=(\partial n_a/\partial P)_T\dot P+(\partial n_a/\partial T)_P\,\partial_tT$.
-Equation \eqref{eq:w} keeps the first term (adsorption driven by the uniform pressure
-ramp) and neglects the second, consistently with \ref{H:pseudo}. If at the peak the
-centre is still heating faster than the wall, $\partial_tn_a$ on the axis is slightly
-overestimated.
+Optional check, not implemented: distributing the adsorption rate through the isotherm
+(pressure weighting) changes the centre temperature by about 0.1 K.
 \end{remark}
 
 \paragraph{Fixed-point iteration.}
@@ -578,7 +570,7 @@ with the algorithm:
   $q_{\mathrm{ref}}=\rho_s(1-\varepsilon_b)\Delta H(\bar n_a)\,\dot{\bar n}_a+\varepsilon_b\dot P^*$.
 \item Compute $\hat s_n^{(k)}$ from \eqref{eq:sn} (trapezoidal rule on a fine radial
   grid) and $\bar T^{(k)}(\xi)$ from \eqref{eq:fixedpoint}.
-\item Update $n_a$, $\Delta H$, $w$ and $s^{(k+1)}=q/q_{\mathrm{ref}}$ with
+\item Update $n_a$, $\Delta H$ and $s^{(k+1)}=q/q_{\mathrm{ref}}$ with
   \eqref{eq:na_xi}--\eqref{eq:q_xi}.
 \item Repeat from step 2 until $|\bar T^{(k+1)}(0)-\bar T^{(k)}(0)|<\mathrm{tol}$
   (e.g.\ $10^{-2}$ K).
@@ -587,13 +579,14 @@ At convergence the full field $T(\xi,\eta)$ follows from \eqref{eq:sol2} with th
 $\hat s_n$.
 
 \begin{remark}[convergence]
-The map $\mathcal T$ depends on $\bar T$ only through $\Delta H$ and $w$, both weakly
-sensitive to temperature (Lemma~\ref{lem:deriv}): in practice it is a contraction and
-2--3 iterations suffice. For Test 13 ($P^*=9.27$ MPa, $L/D=3.85$, $\Bir=3.9$ and,
-assuming the same conductance on the end caps, $\BiL=30$) the iteration converges in two
-steps: $\Delta H$ on the axis is 2\% higher than at the wall, but $\partial_tn_a$ is
-lower, so the source varies by about 1.5\% and the centre temperature changes by
-$0.06$ K ($0.2\%$ of the temperature rise) with respect to the uniform source.
+The map $\mathcal T$ depends on $\bar T$ only through $\Delta H$, weakly sensitive to
+temperature (Lemma~\ref{lem:deriv}): in practice it is a contraction and 2--3 iterations
+suffice. For Test 13 ($L/D=3.85$, $\Bir=3.9$ and, assuming the same conductance on the
+end caps, $\BiL=30$; $P^*$, $\dot P^*$ and $\dot{\bar n}_a$ from the reference run) the
+iteration converges in two steps: $\Delta H$ on the axis is about 2\% higher than at the
+wall, the source varies by about 1.3\% and the centre temperature rises by about 0.07 K
+(0.3\% of the temperature rise) with respect to the uniform source
+(\texttt{results/phase2\_variable\_dH.csv}).
 \end{remark}
 
 \begin{remark}[truncation]
