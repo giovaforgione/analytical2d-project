@@ -23,22 +23,16 @@ pd.set_option("display.width", 200)
 
 
 def task1():
-    """H3 (inlet enthalpy) x accumulation table, closed-form check, series vs FD with H3."""
+    """H3 (inlet enthalpy) x accumulation table and series vs FD with H3.
+
+    The closed-form check (17.14/16.64 K) is in tests/test_h3.py and study.h3_closed_form.
+    """
     tab = study.h3_accumulation_table()
-    j = tab.attrs["julia"]
-    cf = pd.DataFrame([dict(case=f"closed form A, H3, accumulation={acc}, T_ref={nm}",
-                            dT_axis_wall=study.h3_closed_form(accumulation=acc, T_ref=T))
-                       for acc in (False, True)
-                       for nm, T in [("T(R,t*)", None),
-                                     ("T_steel", study.reference.reference_state().T_steel)]])
-    cf.loc[len(cf)] = dict(case="HydrogenAdsorption.jl", dT_axis_wall=j["dT"])
     chk = study.h3_fd_check()
     tab.to_csv(RES / "h3_accumulation_table.csv", index=False)
-    cf.to_csv(RES / "h3_closed_form_check.csv", index=False)
     chk.to_csv(RES / "h3_series_vs_fd.csv", index=False)
     print(tab[["model", "H3", "accumulation", "T_axis", "T_wall", "dT_axis_wall",
                "rel_err_vs_julia"]].round(3).to_string())
-    print(cf.round(3).to_string())
     print(chk.to_string())
 
 
@@ -98,9 +92,6 @@ def task2():
     sm.to_csv(RES / "transient_vs_julia_summary.csv", index=False)
     tab.to_csv(RES / "pseudo_steady_error_vs_LD.csv", index=False)
     conv.to_csv(RES / "transient_convergence.csv", index=False)
-    series_LD = pd.concat([r.frame().iloc[::10].assign(model=m, LD=LD)
-                           for (m, LD), r in runs.items()])
-    series_LD.to_csv(RES / "transient_LD_timeseries.csv", index=False)
     fig_transient_vs_julia(ts)
     fig_pseudo_steady(tab, runs)
     print(sm.round(3).to_string())

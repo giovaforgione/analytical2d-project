@@ -1,3 +1,8 @@
+"""SUPERSEDED prototype (reference only): old Phase 2 variant with the adsorption rate
+distributed through the isotherm (pressure weighting). The model in use is
+analytical2d/source.py (uniform rate, only dH varies). Kept because it gives the
+"optional check" of CLAUDE.md: about 0.1 K difference in the centre temperature.
+"""
 import numpy as np
 from scipy.special import j0, j1
 from scipy.optimize import brentq

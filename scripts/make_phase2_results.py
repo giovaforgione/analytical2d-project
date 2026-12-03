@@ -54,7 +54,10 @@ def plot(r):
     a2.set_ylabel(r"$T(r, L/2)$ (K), model B")
     a2.set_xlim(0, P.R * 1e3)
     a2.legend(loc="upper right")
-    fig.savefig(FIG / "phase2_dH_radial.png", dpi=200)
+    if mk.SAVE:
+        fig.savefig(FIG / "phase2_dH_radial.png", dpi=200)   # check plot, PNG by request
+    if mk.SHOW:
+        mk.show(fig)
     plt.close(fig)
 
 

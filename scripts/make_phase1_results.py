@@ -1,5 +1,8 @@
 """Generate all phase-1 numbers (results/*.csv) and figures (figures/*.pdf).
 
+Figures are written as vector PDF only; ``save`` (shared by all scripts) can also show them
+inline when ``SHOW = True`` (notebook).
+
 Run from the project root:  python scripts/make_phase1_results.py
 """
 from pathlib import Path
@@ -33,10 +36,26 @@ plt.rcParams.update({
 })
 
 
+SAVE = True     # write figures/<name>.pdf
+SHOW = False    # also display the figure inline (set True in the notebook)
+
+
 def save(fig, name):
-    fig.savefig(FIG / f"{name}.pdf", metadata={"CreationDate": None})  # reproducible PDFs
-    fig.savefig(FIG / f"{name}.png", dpi=200)
+    """Write figures/<name>.pdf (vector, for the report); optionally show it inline."""
+    if SAVE:
+        fig.savefig(FIG / f"{name}.pdf", metadata={"CreationDate": None})  # reproducible PDFs
+    if SHOW:
+        show(fig)
     plt.close(fig)
+
+
+def show(fig):
+    """Display a figure inline as PNG (works with the Agg backend used by the scripts)."""
+    from io import BytesIO
+    from IPython.display import Image, display
+    buf = BytesIO()
+    fig.savefig(buf, format="png", dpi=150)
+    display(Image(data=buf.getvalue()))
 
 
 def fig_profile(prof, summ, st):
@@ -134,9 +153,6 @@ def main():
     bi = study.biot_sensitivity(q=st.q_total)
     bi.to_csv(RES / "biot_sensitivity.csv", index=False)
     maps = {LDv: study.field_map(TEST13, LDv, st.q_total) for LDv in (1.0, TEST13.LD)}
-    for LDv, (r, z, T) in maps.items():
-        pd.DataFrame(T, index=pd.Index(z, name="z_m"), columns=r).to_csv(
-            RES / f"map_T_LD{LDv:.2f}.csv")
 
     fig_profile(prof, summ, st)
     fig_LD(LD)

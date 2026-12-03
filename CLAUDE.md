@@ -4,101 +4,61 @@ Course IIQ3843 (PUC Chile). Final delivery: **9 December 2026** (code + technica
 The physical–mathematical model is closed. This repo implements it in Python, verifies it,
 compares it with the 1D reference code and produces the results for the report.
 
-Full derivation: `docs/model_2D_derivation.tex`. Report draft (Section 2 already written):
-`docs/main.tex`. Use the same notation as those files.
+Full derivation: `docs/model_2D_derivation.tex` (in git). Report draft: `docs/main.tex`
+(local only, NOT in git: the report is delivered separately; Section 2 written, Sections 1,
+3, 4, 5 to write). Use the same notation as those files. `docs/FIGURES.md` (local only) is a
+guide to every figure and table.
 
-## Current phase (read first)
+## Status (read first) – 3 Dec 2026
 
-**Phase 1 – DONE (21 Nov 2026).** Package `analytical2d/` (params, isotherm, eigen, series,
-fd, reference, study), 60 pytest tests passing, `scripts/make_phase1_results.py` regenerates
-`results/` (9 CSV) and `figures/` (results 1, 2, 3, 5). Do not break these tests.
+- **Code: complete and verified.** 103 pytest tests pass. Do not break them.
+- **Phase 1 – done.** Models A and B (single series), FD verification, Julia comparison, L/D and Biot sensitivity.
+- **Phase 1b – done.** H3/accumulation options, transient 2D solver (validation of H1),
+  computational cost, truck-scale example. Results summarised below.
+- **Phase 2 – done with a provisional rate.** `ndot.py` gives ṅ̄_a(t*) through
+  `ndot_bar(source="julia")`; `source="prof"` raises NotImplementedError until the professor's
+  code arrives. When it does: implement that branch (one place), switch the call in
+  `scripts/make_phase2_results.py`, rerun it. Expected change: small, because the effect itself is 0.07 K.
+- **Next: the report** (see "Report plan"). No new figures or analyses unless asked.
 
-**Phase 1b – NOW**, in this order (details in "Phase 1b tasks" below):
-0. Version control: git + private GitHub repo.
-1. Optional inlet-enthalpy term (H3) and accumulation correction, quantified against Julia.
-2. Transient 2D finite-difference solver: validation of the pseudo-steady assumption (H1) at
-   small L/D — this is the cross-validation against a numerical solver required by the brief.
-3. Computational cost comparison.
-4. Truck-scale design example.
+## Reproduce
 
-**Phase 2 – implemented (2 Dec 2026) with a provisional rate.** `ndot.py` (ṅ̄_a(t*) provider,
-`ndot_bar(source="julia")`; `source="prof"` raises NotImplementedError until the professor's
-code arrives: swapping the provider changes one line) and `source.py` (ΔH(n_a), q(ξ),
-fixed-point iteration, model B). Model: see "Phase 2 source" below. Results:
-`results/phase2_variable_dH.csv`, check plot `figures/phase2_dH_radial.png`
-(`scripts/make_phase2_results.py`).
+    pip install -r requirements.txt
+    pytest                                   # 103 tests
+    python scripts/make_all.py               # all results/*.csv and figures/*
 
-## Phase 1 results (Test 13, t* = 1042 s, mid-plane) – reference values
+`make_all.py` runs `make_phase1_results.py`, `make_phase1b_results.py` and
+`make_phase2_results.py`; each can also be run alone. Regenerating gives byte-identical files
+except `results/computational_cost.csv` (timings vary from run to run; the committed values are the
+reference ones). `notebooks/results.ipynb` only reads `results/` and redraws the figures inline,
+in report order; it writes nothing.
 
-Inputs measured from the Julia run: T(0) = 306.45 K, T(R) = 289.85 K, T(0) − T(R) = 16.60 K
-(16.64 K vs the steel wall), dP/dt(t*) = 9.93 kPa/s → q_comp = 4.87 kW/m³,
-q_ads = 9.17 kW/m³ (same from n̄_a and from m_ads), q = 14.03 kW/m³.
-Full state (`results/julia_state_at_tstar.csv`): T_steel = 289.805 K, T̄ = 298.252 K,
-P* = 9.2686 MPa (dP/dt above the linear-ramp 4.35 kW/m³), n̄_a = 8.975 mol/kg,
-dn̄_a/dt = 7.82e-3 mol/(kg s), ΔH̄ = 4439 J/mol, [ρc]eff dT̄/dt = 0.44 kW/m³ →
-q_net = q − [ρc]eff dT̄/dt = 13.60 kW/m³; inlet enthalpy at T̄: −0.08 kW/m³.
-t* and the time derivatives come from the 1-s dense output
-`outputs/extra/t13_base/summary.csv` (same model and geometry, R = 0.0469 m).
+## Repository layout
 
-| Case | T(0) [K] | T(0) − T(R) [K] |
-| --- | --- | --- |
-| HydrogenAdsorption.jl | 306.45 | 16.60 |
-| Model A, q | 307.78 | 17.93 (+8 %) |
-| Model A, q − [ρc]eff dT̄/dt | 307.22 | 17.37 (+4.7 %) |
-| Model B (Bi_r 3.9, Bi_L 30) | 309.60 | 17.91 |
-
-Model B wall at steady state 291.7 K vs 289.9 K in Julia (no steel inertia, no residual bed
-accumulation in model B). L/D sensitivity and Bi effects: see `results/`.
-
-## Phase 1b tasks
-
-**0. Version control.** `git init`; `.gitignore` for Python (caches, `.ipynb_checkpoints`,
-virtual envs; do NOT ignore `results/` and `figures/`: they are small and the report cites
-them). README: purpose, install (`pip install -r requirements.txt`), `pytest`, how to reproduce
-results, the Julia version used (`Kieraan-HydrogenAdsorption.jl-bcb7a29`) and the
-`JULIA_OUTPUTS` variable. Save the notebook with outputs. Create a **private** GitHub repo
-(GitHub CLI `gh` if available; otherwise explain the manual steps) and push. Commit after each
-task below.
-
-**1. Inlet enthalpy (H3) and accumulation, as options (default off).** With g ≡ 1 the reduced
-problem becomes
-
-    (1/ξ)∂ξ(ξ∂ξΘ) + ε²∂ηηΘ − Π Θ = −s(ξ) − Π Θ_H2,
-    Π = (ṁ/V) ĉpg R²/keff  (= 0.61 for Test 13),   Θ_H2 = keff (T_H2 − T_ref)/(q_ref R²).
-
-Projection: ε² f_n'' − (μ_n² + Π) f_n = −(ŝ_n + Π Θ_H2 ĉ_n), ĉ_n = projection of 1. Same
-solution as before with λ_n = μ_n² + Π replacing μ_n²:
-f_n = [(ŝ_n + Π Θ_H2 ĉ_n)/λ_n] Φ_n(η), with **a_n = sqrt(λ_n)/ε** inside Φ_n. Radial
-eigenvalues μ_n are unchanged. Accumulation option: q → q − [ρc]eff dT̄/dt at t*.
-Check (infinite cylinder, model A, closed form with m² = (ṁ/V)ĉpg/keff, θ = T − T_w):
-θ(0) = [q_eff/(keff m²)] (1 − 1/I0(mR)), q_eff = q + (ṁ/V)ĉpg (T_H2 − T_w).
-Expected T(0) − T(R): 17.15 K (q, with H3 term), 16.65 K (q − accumulation, with H3 term)
-vs 16.60 K Julia. Output a table of the four combinations (H3 on/off × accumulation on/off)
-for model A and model B → `results/`. Verify against FD with the extra term.
-
-**2. Transient 2D solver `transient.py` (validation of H1).** Solve
-[ρc]eff ∂T/∂t = keff∇²T + q_ads(t) + εb dP/dt(t) [+ optional inlet term] on the same
-finite-volume grid as `fd.py`, implicit in time (Crank–Nicolson or backward Euler, sparse LU
-factorised once if the matrix is constant). Uniform sources from the Julia time series
-(q_ads from dm_ads/dt, dP/dt from P(t)); [ρc]eff constant (charge average) or from Julia.
-T(r,z,0) = T0 = 281.0 K, run 0–1042 s.
-- Check 1 (vs Julia): Robin lateral wall (Bi_r 3.9), adiabatic ends (Bi_L = 0) → 1D; compare
-  T(0,t), T(R,t) with Julia (differences expected from steel inertia and uniform source; report them).
-- Check 2 (H1): L/D ∈ {0.5, 1, 3.85} with end caps (model A walls at T_w(t) = Julia T(R,t), and
-  model B with Bi_L = 30): compare the transient T(0,L/2) and ΔT at t* with the pseudo-steady
-  series using the sources at t*. Report the pseudo-steady error vs L/D.
-- Conservation: over time, generated heat = accumulated + leaving through walls, error < 1 %.
-- Time-step and grid convergence (two refinements each).
-
-**3. Computational cost.** Wall-clock time (time.perf_counter, median of repeats) of: model A
-series, model B series, steady FD, transient FD; Julia run time as reported by the user or from
-its logs if available (Conradie et al. report ≈ 48 s per cycle on 601 nodes). Table → `results/`.
-
-**4. Truck-scale design example (indicative).** Same bed and isotherm; source per unit volume
-scaled with charging time, q = q_Test13 · (1042 s / t_ch). Bed volumes V ∈ {0.1, 0.5} m³,
-L/D from 0.5 to 6, U ∈ {35.8, 200, 500} W/(m²K) (bath vs forced cooling), t_ch ∈ {1042, 900} s.
-Model B (Bi_L = Bi_r·L/R with the same U). Output ΔT_max(L/D) and the L/D (or R) that keeps
-ΔT_max below 20 K and 40 K → `results/` and one figure. State clearly that it is indicative.
+```
+analytical2d/          python package
+  params.py            Test 13 parameters (dataclass) and derived numbers (keff, U, Bi, Pi, ...)
+  isotherm.py          modified Dubinin–Astakhov n_a(P,T), ΔH(n_a)
+  eigen.py             radial eigenvalues μ_n (Dirichlet: J0=0; Robin: μJ1 = Bi_r J0), norms N_n
+  series.py            Θ(ξ,η), field T(r,z), ΔT_max, means, stable Φ_n, optional H3 term (Π)
+  fd.py                finite-volume solver of the same steady problem (verification)
+  transient.py         transient 2D finite-volume solver, Crank–Nicolson (validation of H1)
+  ndot.py              bed-average adsorption rate ṅ̄_a(t*) (provider: julia now, prof later)
+  source.py            phase 2: radial source q(ξ) with ΔH(n_a) + fixed-point iteration
+  reference.py         read Julia CSVs: t*, T_w = T(R,t*), sources, histories, run times
+  study.py             result tables (phase 1 and 1b)
+tests/                 pytest (103): limits, FD agreement, energy balance, known values
+scripts/               make_all.py, make_phase1_results.py, make_phase1b_results.py,
+                       make_phase2_results.py; julia/ = verbatim copies of the Julia scripts
+                       that produced the reference run (see data README)
+notebooks/results.ipynb  read-only view of all tables and figures, in report order
+results/               17 CSV (committed)
+figures/               7 vector PDF + phase2_dH_radial.png (check plot) (committed)
+data/julia_t13_bcb7a29/  bundled Julia reference outputs (read-only) + provenance README
+docs/                  model_2D_derivation.tex (main.tex and FIGURES.md are local only)
+prototypes/            early verification scripts (reference only; the variable-dH one is the
+                       superseded pressure-weighted variant)
+```
 
 ## Hard constraints
 
@@ -108,35 +68,80 @@ Model B (Bi_L = Bi_r·L/R with the same U). Output ΔT_max(L/D) and the L/D (or 
   charge_timeseries_data, charge_mass_profiles, extra/t13_base/summary.csv and meta.txt), which
   is the default folder of `reference.py`; override with the `JULIA_OUTPUTS` environment
   variable. Never edit the files in `data/` (a test compares them with the originals when the
-  Julia folder is present); if the Julia run changes, re-copy them.
+  Julia folder is present); if the Julia run changes, re-copy them. Provenance of the
+  reference run: `data/julia_t13_bcb7a29/README.md` (status: partially verified).
 - Python 3.11+, numpy, scipy (`scipy.special`), pandas, matplotlib, pytest. No other dependencies.
 - Every numerical claim that goes into the report must come from a script or test in this repo.
+- Do not commit `docs/main.tex` or `docs/FIGURES.md` (both in `.gitignore`).
 
-## Target structure
+## Report plan (8 pages) and where each number comes from
 
-```
-analytical2d/          python package
-  params.py            Test 13 parameters (dataclass) and derived numbers (keff, U, Bi, ...)
-  isotherm.py          modified Dubinin–Astakhov n_a(P,T), ΔH(n_a)
-  eigen.py             radial eigenvalues μ_n (Dirichlet: J0=0; Robin: μJ1 = Bi_r J0), norms N_n
-  series.py            Θ(ξ,η), field T(r,z), ΔT_max, volume/axial means, stable Φ_n
-  ndot.py              bed-average adsorption rate ṅ̄_a(t*) (provider: julia now, prof later)
-  source.py            radial source q(ξ) with ΔH(n_a) + fixed-point iteration
-  fd.py                finite-volume solver of the same steady problem (verification)
-  transient.py         transient 2D finite-volume solver (phase 1b, validation of H1)
-  study.py             result tables
-  reference.py         read Julia CSVs: peak time t*, T_w = T(R,t*), q_ads, q_comp, profiles
-tests/                 pytest: limits, FD agreement, energy balance, known values (below)
-notebooks/results.ipynb  imports the package, makes all figures/tables for the report
-scripts/               make_phase1_results.py (+ phase 1b scripts)
-figures/  results/     generated outputs (committed)
-data/julia_t13_bcb7a29/  bundled Julia reference outputs (read-only)
-docs/                  model_2D_derivation.tex, main.tex
-prototypes/            quick verification scripts already used (reference only)
-requirements.txt
-```
+| Section | Content | Source in the repo |
+| --- | --- | --- |
+| 1 Introduction | motivation, objective | – |
+| 2 Model | derivation, hypotheses H1–H3 | already written |
+| 3 Implementation and verification | series, eigenvalues, stable Φ_n, FD, energy balance | **`results/verification_series_vs_fd.csv`** (REPORT table), `series_convergence.csv` |
+| 4.1 Comparison with Julia | T(r) at t*, origin of the gap | **`figures/fig1_midplane_profile_vs_julia.pdf`**, `midplane_summary_vs_julia.csv`, `h3_accumulation_table.csv` |
+| 4.2 2D effect | ΔT_max and T̄ vs L/D | **`figures/fig2_LD_sensitivity.pdf`**, `LD_sensitivity.csv` (backup: fig5 maps, fig3 Biot) |
+| 4.3 Validation of H1 | transient vs pseudo-steady vs L/D (Check 2) | **`figures/fig7_pseudo_steady_error_vs_LD.pdf`**, `pseudo_steady_error_vs_LD.csv`, `transient_convergence.csv` (backup: fig6) |
+| 4.4 Other results (short) | variable ΔH, cost, truck scale | `phase2_variable_dH.csv`, `computational_cost.csv`, `truck_design_limits.csv` (backup: fig9) |
+| 5 Conclusions | findings, design recommendations | – |
 
-## Model to implement (dimensionless)
+Bold = the 4 items chosen for the report; everything else is backup (cite numbers in the text).
+
+## Key results (Test 13, t* = 1042 s, mid-plane)
+
+Inputs measured from the Julia run: T(0) = 306.45 K, T(R) = 289.85 K, T(0) − T(R) = 16.60 K
+(16.64 K vs the steel wall), dP/dt(t*) = 9.93 kPa/s → q_comp = 4.87 kW/m³,
+q_ads = 9.17 kW/m³ (same from n̄_a and from m_ads), q = 14.03 kW/m³.
+Full state (`results/julia_state_at_tstar.csv`): T_steel = 289.805 K, T̄ = 298.252 K,
+P* = 9.2686 MPa (dP/dt above the linear-ramp 4.35 kW/m³), n̄_a = 8.975 mol/kg,
+dn̄_a/dt = 7.82e-3 mol/(kg s), ΔH̄ = 4439 J/mol, [ρc]eff dT̄/dt = 0.44 kW/m³ →
+q_net = q − [ρc]eff dT̄/dt = 13.60 kW/m³; inlet enthalpy at T̄: −0.08 kW/m³.
+t* and the time derivatives come from the 1-s dense output `extra/t13_base/summary.csv`.
+
+| Case (`h3_accumulation_table.csv`) | T(0) [K] | T(0) − T(R) [K] | vs Julia |
+| --- | --- | --- | --- |
+| HydrogenAdsorption.jl | 306.45 | 16.60 | – |
+| Model A, q | 307.78 | 17.93 | +8.0 % |
+| Model A, q − accumulation | 307.22 | 17.37 | +4.7 % |
+| Model A, q, H3 | 306.99 | 17.14 | +3.3 % |
+| Model A, q − accumulation, H3 | 306.49 | 16.64 | +0.3 % |
+| Model B (Bi_r 3.9, Bi_L 30), q | 309.60 | 17.91 | +7.9 % |
+| Model B, q − accumulation, H3 | 307.69 | 16.44 | −0.9 % |
+
+H3 closed form (model A, infinite cylinder): 17.14 / 16.64 K with T_w = T(R,t*), 17.15 / 16.65 K
+with T_steel. Π = 0.609. Model B wall at steady state 291.7 K vs 289.9 K in Julia (no steel inertia).
+
+**Transient solver (H1).**
+- Check 1, transient 1D vs Julia at t*: T(0) 309.93 K vs 306.45 K, T(R) 291.80 K vs 289.85 K. With H3: 309.00 / 291.68 K. The cause is steel inertia, which Julia has.
+- Check 2, pseudo-steady error on ΔT at t* (`pseudo_steady_error_vs_LD.csv`):
+
+| L/D | A, q | A, q − acc. | B, q | B, q − acc. |
+| --- | --- | --- | --- | --- |
+| 0.5 | +3.1 % | −0.4 % | −4.5 % | −1.3 % |
+| 1 | +2.8 % | −0.5 % | −4.7 % | −1.2 % |
+| 3.85 | +3.6 % | +0.1 % | −1.2 % | +0.7 % |
+
+  Error on T(0,L/2) < 1 K. Model B in Check 2 uses the same U on the end caps (Bi_L = U L/keff, 30 at L/D 3.85).
+- Conservation: round-off (~1e-14). Grid order 2.0 (Δ 4e-4 K from 50×100 to 100×200); dt = 1 s error ~3e-5 K.
+- The source q_ads(t) comes from the 1-s dense output, because the mass file has only 55 samples.
+
+**Computational cost (`computational_cost.csv`, committed values):**
+- Series A/B: 1.4–3.6 ms. Steady FD (200×400): 0.24 s.
+- Transient 2D (50×100, 1042 steps): 0.46 s.
+- Julia: 31.85 s (charge stage, IDA, 601 nodes) and 60 s (full cycle). Literature: ≈ 48 s per cycle.
+
+**Truck scale (indicative):**
+- A single vessel (V = 0.1–0.5 m³, L/D 0.5–6) gives a pseudo-steady ΔT_max of 160–1500 K. That is above the adiabatic bound of 54 K, so H1 is not valid (Fo ≪ 1).
+- The radius that keeps ΔT_max ≤ 20 / 40 K is 3.6–4.9 / 5.4–6.9 cm, which means a bundle of tubes.
+
+**Phase 2 (provisional Julia rate):**
+- ṅ̄_a = 7.82e-3 mol/(kg s), from backward stencils 1/3/5 at t* (spread 0.27 %); dP/dt* = 9938 Pa/s.
+- Converges in 2 iterations. ΔH axis/wall 4484/4400 J/mol (+1.9 %); q varies by 1.25 %.
+- T(0,½) 309.60 → 309.67 K: +0.07 K (0.27 % of the rise).
+
+## Model (dimensionless)
 
 ξ = r/R, η = z/L, ε = R/L, Θ = keff (T − T_ref)/(q_ref R²), s(ξ) = q/q_ref.
 
@@ -168,7 +173,10 @@ E = e^{−a}, D = a(1−E) + Bi_L(1+E):
     Φ̄     = 1 − 2 Bi_L (1−E) / (a D)
 
 Root finding for μ_n (Robin): bracket sign changes of μJ1 − Bi J0 on a fine grid, then brentq.
-Use 50–100 terms; check convergence at ξ = 1 (slowest).
+
+**Optional H3 term (inlet enthalpy, g ≡ 1):** −Π Θ on the left, −Π Θ_H2 on the right,
+Π = (ṁ/V) ĉpg R²/keff, Θ_H2 = keff (T_H2 − T_ref)/(q_ref R²); per mode λ_n = μ_n² + Π,
+coefficient (ŝ_n + Π Θ_H2 ĉ_n)/λ_n, a_n = sqrt(λ_n)/ε. Accumulation option: q → q − [ρc]eff dT̄/dt.
 
 **Source (H2):** q = ρs(1−εb) ΔH ∂n_a/∂t + εb dP/dt, evaluated at the peak time t*.
 
@@ -190,15 +198,17 @@ P*, dP/dt*, t* as in Phase 1; Bi_r = 3.9, Bi_L = 30 from `params`.
 Optional check, not implemented: distributing the adsorption rate through the isotherm
 (pressure weighting) changes the centre temperature by about 0.1 K.
 
+**Transient solver:** [ρc]eff ∂T/∂t = keff∇²T + q_ads(t) + εb dP/dt(t) [+ inlet term], same
+FV grid as `fd.py`, θ = T − T_ref(t) (T_ref = T∞ for Robin, T_w(t) for model A), Crank–Nicolson
+with 2 initial backward-Euler steps, LU factorised once, T0 = 281 K, 0–1042 s, [ρc]eff constant.
+
 ## Inputs from the Julia run (reference.py)
 
-From `charge_temperature_profiles.csv` / `charge_adsorption_profiles.csv` (columns
-`Radius_m`, `t_<time>s`) and the time-series file:
-- t* = time of max T(0,t) during charge (Test 13: end of charge ≈ 1042 s).
+- t* = time of max T(0,t) during charge (Test 13: end of charge, 1042 s).
 - T_w = T(R, t*) for model A.
-- q_ads = ΔH̄/(M_H2 V) · dm_ads/dt at t*, or ρs(1−εb) ΔH̄ dn̄_a/dt with n̄_a = ∫0^1 2ξ n_a dξ.
-- q_comp = εb dP/dt at t* (linear ramp: ≈ 9.24 MPa/1042 s → 4.35 kW/m³).
-- Optional: subtract uniform accumulation [ρc]eff dT̄/dt if the bed still heats at t*.
+- q_ads = ρs(1−εb) ΔH̄ dn̄_a/dt (equal to ΔH̄/(M_H2 V) dm_ads/dt within 0.1 %).
+- q_comp = εb dP/dt at t*.
+- Optional: subtract uniform accumulation [ρc]eff dT̄/dt.
 
 ## Test 13 parameters (Conradie et al.)
 
@@ -210,50 +220,29 @@ M_H2 = 2.0159e-3 kg/mol, ṁ = 2.023e-5 kg/s, t_ch = 1042 s, P(t_ch) = 9.27 MPa,
 T∞ = 282.5 K, T_H2 = 297.6 K, h = 36 W/(m²K), wall e = 3.9 mm, kw = 13 W/(m K),
 U = [(e/2)/kw + 1/h]^{-1} = 35.8 W/(m²K) → Bi_r = 3.90; Bi_L = 30 if the same U is assumed on the end caps.
 
-## Verification (tests must reproduce these)
+## Verification (tests reproduce these)
 
 - Model A, ε→0: Θ(ξ,½) → (1−ξ²)/4 (0.25, 0.1875, 0.0475 at ξ = 0, 0.5, 0.9) to < 1e-6.
-- Model A, L/D = 1: Θ(0,½) = 0.2006636 on the axis (0.200662 is the value at ξ = 0.0025, first FD cell;
-  the double-series value 0.2006596 is truncated).
-- Model A vs FD (200×400 grid): ≤ 0.03 % at L/D = 1 and 3.85 (≤ 0.002 % in the interior,
-  0.032 % at ξ = 0.9875 for L/D = 1 where Θ is small; max |error|/Θ_max = 0.018 %).
+- Model A, L/D = 1: Θ(0,½) = 0.2006636 on the axis (0.200662 is the value at ξ = 0.0025, first FD cell).
+- Model A vs FD (200×400 grid): ≤ 0.03 % at L/D = 1 and 3.85 (max |error|/Θ_max = 0.018 %).
 - Model B vs FD: L/D ∈ {0.5, 1, 3.85}, Bi_r = 3.9, Bi_L ∈ {8, 2, 1}: ≤ 0.002 %.
-  Reference values at the FD cell ξ = 0.0025, η = 0.50125: 0.149393 (L/D 0.5, Bi_L 8),
-  0.335969 (L/D 1, Bi_L 2), 0.378169 (L/D 3.85, Bi_L 1).
-- Energy balance obtained: series −0.10 % (model A, N = 400, truncation), < 1e-6 (model B);
-  FD exact to round-off (conservative scheme).
+  Reference values at the FD cell ξ = 0.0025, η = 0.50125: 0.149393, 0.335969, 0.378169.
+- Energy balance: series −0.10 % (model A, N = 400, truncation), < 1e-6 (model B); FD round-off.
+  Criterion (report): −∫0^1 ∂ξΘ(1,η) dη − ε² ∫0^1 ξ [∂ηΘ(ξ,1) − ∂ηΘ(ξ,0)] dξ = ∫0^1 ξ s dξ, error < 1 %.
 - Model B, Bi_L = 0, s ≡ 1: Θ = (1−ξ²)/4 + 1/(2 Bi_r) for all η.
-- **Energy balance (report criterion, error < 1 %):** integrate the PDE with weight ξ:
-  −∫0^1 ∂ξΘ(1,η) dη − ε² ∫0^1 ξ [∂ηΘ(ξ,1) − ∂ηΘ(ξ,0)] dξ = ∫0^1 ξ s(ξ) dξ
-  (heat leaving through lateral wall + end caps = heat generated). Check for series and FD.
-- Sensitivity of ΔT_max (model A) to L/D, ratio to infinite cylinder:
-  0.25 → 0.124, 0.5 → 0.406, 1 → 0.803, 2 → 0.982, 3 → 0.998, ≥ 3.85 → 1.000.
-  Volume-mean ratio: 0.118, 0.322, 0.601, 0.798, 0.865, 0.895 (3.85), 0.919 (5), 0.960 (10).
-- Phase 2, Test 13, model B (Bi_r 3.9, Bi_L 30), provisional Julia rate ṅ̄_a = 7.82e-3 mol/(kg s)
-  (backward stencils 1/3/5 at t*, spread 0.27 %), dP/dt* = 9938 Pa/s: converges in 2 iterations;
-  ΔH axis/wall 4484/4400 J/mol (+1.9 %); q varies by 1.25 % across the radius;
-  T(0,½) 309.60 K (uniform) → 309.67 K (variable), +0.07 K (0.27 % of the rise).
-  Constant ΔH reproduces Phase 1 model B to 1e-10; series vs FD with the converged q(ξ) < 0.1 %.
-
-## Results needed for the report
-
-1. Mid-plane radial profile: model A and B vs Julia T(r,t*) (Test 13, large L/D).
-2. ΔT_max/ΔT_1D and mean ratio vs L/D (3–5 values, e.g. 0.5, 1, 2, 3.85, 5).
-3. Effect of Bi_r and Bi_L on T_max (model B).
-4. Effect of the loading-dependent source (uniform vs ΔH(n_a)).
-5. 2D maps T(r,z) for two L/D (e.g. 1 and 3.85).
-6. H3/accumulation table (phase 1b task 1).
-7. Transient vs pseudo-steady vs L/D, and transient vs Julia (task 2).
-8. Computational cost table (task 3).
-9. Truck-scale design figure (task 4).
-Figures: vector PDF, sized for an A4 report column; numbers also saved as CSV in results/.
+- ΔT_max (model A) vs L/D, ratio to infinite cylinder: 0.25 → 0.124, 0.5 → 0.406, 1 → 0.803,
+  2 → 0.982, 3 → 0.998, ≥ 3.85 → 1.000. Volume-mean ratio: 0.118, 0.322, 0.601, 0.798, 0.865,
+  0.895 (3.85), 0.919 (5), 0.960 (10).
+- H3: series vs FD ≤ 0.02 %; 1D Bessel-I closed form reproduced.
+- Transient: steady limit = steady FD, adiabatic linear rise, conservation to round-off,
+  CN order 2 in time, grid order 2.
+- Phase 2: constant ΔH reproduces Phase 1 model B to 1e-10; series vs FD with the converged
+  q(ξ) < 0.1 %; ≤ 5 iterations, monotone updates.
 
 ## Workflow
 
-Phase 1 is done. Phase 1b: tasks 0 → 4 in order, run the full test suite after each, add tests
-for every new function (H3 option vs FD with the extra term; transient solver conservation and
-convergence; transient steady limit = steady FD), regenerate results with a script in
-`scripts/`, commit and push after each task. Phase 2: source.py iteration → result 4 (done with
-the provisional Julia rate; rerun `scripts/make_phase2_results.py` with the professor's ṅ̄_a).
-Keep functions small and documented (report Section 3 describes algorithm, numerical method
-and conservation check).
+- Run `pytest` after any change.
+- Regenerate outputs with `scripts/make_all.py`, or with the single phase script you changed.
+- Check that unrelated CSVs did not change. `computational_cost.csv` always changes: restore it with `git checkout` unless the timings are meant to be updated.
+- Commit and push to the private GitHub repo (`origin`, branch `main`).
+- Keep functions small and documented. Report Section 3 describes the algorithm, the numerical method and the conservation check.

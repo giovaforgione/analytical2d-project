@@ -11,6 +11,8 @@ against a finite-volume solver and compared with the 1D reference code
 - Transient 2D finite-volume solver (Crank–Nicolson) driven by the Julia source history,
   used to quantify the pseudo-steady assumption vs L/D; computational cost; indicative
   truck-scale design example.
+- Loading-dependent heat of adsorption ΔH(n_a) (fixed-point iteration, model B), with the
+  bed-average adsorption rate from a replaceable provider (`ndot.py`; provisional: Julia run).
 - Derivation: `docs/model_2D_derivation.tex` (the report is delivered separately).
 
 ## Install
@@ -27,19 +29,25 @@ pip install -r requirements.txt
 pytest
 ```
 
-The tests in `tests/test_reference.py` need the Julia outputs (see below) and are skipped
-if they are not found.
+103 tests. The Julia reference outputs are bundled in `data/`, so nothing is skipped except
+the checks against the original Julia folder when it is not next to this repository.
 
 ## Reproduce the results
 
 ```
-python scripts/make_phase1_results.py
-python scripts/make_phase1b_results.py        # or e.g. ... 1 2  for selected tasks
-python scripts/make_phase2_results.py         # loading-dependent dH (provisional Julia rate)
+python scripts/make_all.py
 ```
 
-writes the tables to `results/*.csv` and the figures to `figures/*.pdf` (+ `.png`).
-`notebooks/results.ipynb` shows the same tables and figures (saved with outputs).
+runs, in order, `make_phase1_results.py` (series, FD verification, Julia comparison,
+sensitivity), `make_phase1b_results.py` (H3/accumulation, transient validation, cost, truck
+example; `... 1 2` for selected tasks) and `make_phase2_results.py` (variable ΔH). They write
+the tables to `results/*.csv` and the figures to `figures/*.pdf` (plus the check plot
+`figures/phase2_dH_radial.png`). Regenerating gives identical files, except the timings in
+`results/computational_cost.csv`.
+
+`notebooks/results.ipynb` shows all tables and figures in the order of the report
+(verification, comparison with Julia, 2D effect, validation of the pseudo-steady assumption,
+other results). It only reads `results/` and writes nothing; it is saved with outputs.
 
 ## Reference data (HydrogenAdsorption.jl)
 
@@ -68,8 +76,8 @@ copy is identical to it.
 ```
 analytical2d/   params, isotherm, eigen, series, fd, transient, ndot, source, reference, study
 tests/          pytest suite
-scripts/        result generation
-notebooks/      results.ipynb
+scripts/        make_all.py + one script per phase; julia/ = Julia scripts of the reference run
+notebooks/      results.ipynb (read-only view, report order)
 results/        generated CSV (committed)
 figures/        generated figures (committed)
 data/           bundled Julia reference outputs (read-only)

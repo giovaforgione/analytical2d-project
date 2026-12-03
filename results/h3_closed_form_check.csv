@@ -1,6 +1,0 @@
-case,dT_axis_wall
-"closed form A, H3, accumulation=False, T_ref=T(R,t*)",17.139395005872192
-"closed form A, H3, accumulation=False, T_ref=T_steel",17.145863837475602
-"closed form A, H3, accumulation=True, T_ref=T(R,t*)",16.640663471082174
-"closed form A, H3, accumulation=True, T_ref=T_steel",16.647132302685584
-HydrogenAdsorption.jl,16.595041216962557
