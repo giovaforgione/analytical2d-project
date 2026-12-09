@@ -1,37 +1,167 @@
-# Project 24 – 2D analytical model for H2 adsorption tanks (Python)
+# CLAUDE.md – Project 24: 2D analytical model for H₂ adsorption tanks
 
-Course IIQ3843 (PUC Chile). Final delivery: **9 December 2026** (code + technical report, max 8 pages).
-The physical–mathematical model is closed. This repo implements it in Python, verifies it,
-compares it with the 1D reference code and produces the results for the report.
+Course IIQ3843 (PUC Chile), Giovanni Forgione. Delivery: Wednesday 9 December 2026, 17:30, as
+the link to this repository (Markdown documents, no PDF report).
 
-Full derivation: `docs/model_2D_derivation.tex` (in git). Report draft: `docs/main.tex`
-(local only, NOT in git: the report is delivered separately; Section 2 written, Sections 1,
-3, 4, 5 to write). Use the same notation as those files. `docs/FIGURES.md` (local only) is a
-guide to every figure and table.
+## What this file is
 
-## Status (read first) – 3 Dec 2026
+This is the instruction sheet I give to Claude Code when it works on this repository. Claude
+reads it at the start of every session, so it holds the rules, the current state and the
+numbers it must not lose. I also keep it as the record of **which parts of the project Claude
+did and which I did**, so that whoever reviews the repository can see it without digging
+through commit messages.
 
-- **Code: complete and verified.** 103 pytest tests pass. Do not break them.
-- **Phase 1 – done.** Models A and B (single series), FD verification, Julia comparison, L/D and Biot sensitivity.
-- **Phase 1b – done.** H3/accumulation options, transient 2D solver (validation of H1),
-  computational cost, truck-scale example. Results summarised below.
-- **Phase 2 – done with a provisional rate.** `ndot.py` gives ṅ̄_a(t*) through
-  `ndot_bar(source="julia")`; `source="prof"` raises NotImplementedError until the professor's
-  code arrives. When it does: implement that branch (one place), switch the call in
-  `scripts/make_phase2_results.py`, rerun it. Expected change: small, because the effect itself is 0.07 K.
-- **Next: the report** (see "Report plan"). No new figures or analyses unless asked.
+How I worked: I decided what to do and in what order, gave Claude one task at a time, checked
+what came back (numbers, plots, diffs) and asked for corrections. Claude wrote the code, ran
+it, and wrote first drafts of the documents. Nothing was committed without me looking at it.
+
+The sections marked *(working reference)* further down are very specific (equations, run
+settings, reference values). Those were written with Claude in a separate chat while we set up
+the code, and I keep them because Claude needs them to stay consistent from one session to the
+next.
+
+## Who did what
+
+| | Me | Claude Code |
+|---|---|---|
+| Physical model, hypotheses H1–H4, 2D derivation (`docs/model_2D_derivation.tex`) | ✔ | tests of the limiting cases |
+| Choice of the base case (Test 13 of Conradie et al.) and of the checks to run | ✔ | – |
+| Python package `analytical2d/`, tests, `scripts/` | review | ✔ wrote and ran it |
+| Running the Julia base code `HydrogenAdsorption.jl` (unmodified) and exporting its outputs | asked for it, checked against the paper | ✔ ran it (see the history below) |
+| Tables in `results/`, figures in `figures/` | chose what goes in the report | ✔ generated |
+| `notebooks/results.ipynb` | asked for it, use it to check the text | ✔ built and executed |
+| `README.md`, `model.md`, `numerical_methods.md`, `results.md` | rewrite and correct them | ✔ first drafts |
+| Decisions (e.g. which adsorption-rate provider is the default) | ✔ | laid out the options with numbers |
+| AI-use statement | ✔ (I write it; Claude does not) | – |
+| Commits and pushes | ✔ (only me) | – |
+
+## My rules for Claude (always apply)
+
+- **Do not touch `HydrogenAdsorption.jl`.** Not the sources, not the scripts, not
+  `Project.toml`. If something in it does not run, stop and tell me the exact error instead of
+  patching it. Only its output CSVs are used, and they are bundled read-only in
+  `data/julia_t13_bcb7a29/`.
+- **No commits, no pushes, no deletions** unless I say so in that moment. Back up before
+  overwriting anything that is not yours.
+- **Ask me before installing anything** outside the project (other Python or Julia versions,
+  packages in my global Python).
+- **Every number that goes into a document must come from a script or a test in this repo.**
+  If a number in the text does not match the CSV, tell me; do not round it to make it fit.
+- Long runs (Julia precompilation, full regenerations) go in the background with a log; do not
+  let them time out silently.
+- Talk to me in Italian; everything in the repository is in English.
+- Keep `pytest` green (123 tests). Run it after any change to `analytical2d/` or `tests/`.
+- The extra files you create outside this repo (in the Julia folder) go to `outputs_mine/`,
+  never mixed with the authors' files.
+- Do not write an AI-use statement anywhere: I write it.
+
+## Status – 9 December 2026
+
+- Code complete and verified: **123 tests pass** (`pytest`, about 11 s).
+- Phases 1, 1b and 2 and the delivery checks are done (details in *Key results* below).
+- Adsorption-rate provider: the default is **"prof"** (closed form `third_party/dnadt/dnadt.py`,
+  unmodified); "julia" (rate differentiated from the reference run) is kept as a cross-check.
+  I took this decision after seeing both rows of Table 3 in `results.md`.
+- Documents drafted: `README.md`, `model.md`, `numerical_methods.md`, `results.md`. I am
+  rewriting them myself, using the notebook as the source of the numbers.
+- Known mismatch to fix in the text: τ₁ for Bi_r = 3.9 is **381 s** (`source_time_scale.csv`:
+  381.48 s), not 382 s (`model.md` line 64, `results.md` Section 5).
+- Acknowledgement, required wherever the equations of `dnadt.py` are reused: they were derived
+  in the IPre projects of M. I. Pérez (2025) and M. Torres (2025), supervised by F. Huerta, PUC
+  Chile (`third_party/dnadt/NOTICE.md`). The rest of the course package
+  (`Forgione_dNadt_package/`) stays local, excluded in `.git/info/exclude`.
+
+## History of the work done with Claude
+
+Schematic, in order. "Asked" is what I asked for; "Done" is what Claude delivered and where it is.
+
+**7 Nov – Reproduce the base case (Julia, `../Kieraan-HydrogenAdsorption.jl-bcb7a29/`).**
+- Asked: reproduce Test 13, charge stage 0–1042 s, exactly as the authors document it, without
+  modifying anything, and export T and P time series to compare with my model; sanity table
+  against the paper.
+- Done: `Pkg.instantiate()` (10 min; the Zenodo archive has no `Manifest.toml`, so package
+  versions were resolved fresh: Julia 1.13.3, DifferentialEquations 7.17.0, Sundials 4.28.0);
+  `julia --project=. finite_model_xiao.jl` (62 s) and `julia --project=. extra_runs2.jl`
+  (2 min; Test 13 charge solve 31.8 s), which wrote `outputs/extra/t13_base/` (1-s dense output,
+  the reference run used here). Extracted `outputs_mine/test13_reference.csv`. Sanity check
+  against the paper: peak centre temperature 306.45 K (paper ≈ 306.4), ΔP 9.236 MPa (≈ 9.24),
+  energy terms over charge 31.5 / 1.0 / 11.3 kJ (same as Table 4 of the paper). Logs of every
+  command are in `outputs_mine/` of the Julia folder.
+- Found: the code's "half-radius" temperature is node 300, 0.08 mm off r_i/2 (0.03 K); the
+  summary column `T_wall` is the steel wall, not the bed at r_i. The only change to the Julia
+  folder was creating the empty `outputs/` folders that the scripts write into.
+
+**16 Nov – Radial profiles for the presentation.**
+- Asked: rerun the Test 13 charge without changing any parameter, run the authors'
+  `graphs.ipynb` to regenerate the radial-profile figure, then a separate script for a slide
+  (one panel, 6 curves near 0, 100, 250, 500, 800, 1042 s, axis in cm).
+- Done: rerun (63 s, same results); `graphs.ipynb` executed to a copy, which produced
+  `outputs/charge_radial_profiles_subplots.svg`; pandas installed in my Python 3.13 after asking
+  me. Slide figure: `outputs_mine/plot_slide_temperature_profiles.py`. The solver saves only 53
+  times, so the curves are at the nearest saved times (0, 100, 239, 483, 832, 1042 s) and the
+  legend shows the real times.
+
+**21 Nov – Phase 1 and 1b (this repository).**
+- Asked: implement the 2D model I derived (models A and B as single Fourier–Bessel series),
+  verify it, compare it with the Julia run, then four tasks: inlet-enthalpy term and
+  accumulation correction (Task 1), transient 2D solver to test the pseudo-steady hypothesis H1
+  (Task 2), computational cost (Task 3), truck-scale example (Task 4).
+- Done: package `analytical2d/`, finite-volume verification, `results/` tables, figures 1–9,
+  Julia outputs bundled in `data/` with their provenance.
+
+**2 Dec – Phase 2.**
+- Asked: loading-dependent heat of adsorption in model B (semi-analytical source).
+- Done: `source.py` (fixed-point iteration, converges in 2 iterations), `ndot.py` with the rate
+  taken from the Julia run, tests (constant-ΔH limit, convergence, finite-volume cross-check).
+
+**3–4 Dec – Delivery checks and documents.**
+- Asked: use the professor's closed-form `dn_a/dt` as a second rate provider and compare it
+  with the Julia run; stored-hydrogen metric, grid refinement, time scale of the source,
+  single-tube check, main figure and physical scheme; repository reorganised around
+  `make_all.py`; drafts of the four Markdown documents.
+- Done: `third_party/dnadt/dnadt.py` copied unmodified with its notice, provider "prof" in
+  `ndot.py`, `make_prof_results.py` (Fig. 6 of `results.md`); `performance.py`,
+  `make_checks_results.py`, `make_readme_figures.py`, figures 10–11; the Markdown drafts.
+
+**9 Dec – Final review.**
+- Asked: is `notebooks/results.ipynb` up to date, and is the `dn_a/dt` part there? Then: rebuild
+  it so that the professor can read it next to the text files, and so that I can use it to
+  rewrite them. Then: check my conclusion bullets against the data. Then: this file.
+- Done: the old notebook (3 Dec) ran without errors but showed three outdated figures and had no
+  `dn_a/dt` part and no Sections 6–7. Rebuilt it: 36 cells, same sections and figure/table
+  numbers as `results.md`, every table read from `results/`, figures are the committed PNGs,
+  derived numbers printed under each table; it writes nothing (hashes of `figures/`,
+  `results/`, `data/` identical before and after). Conclusions: two corrections (model B's
+  3.15 K is 1.8 K of wall plus the same centre-to-wall error as model A, not all steel-wall
+  inertia; the "independent source" uses the reference-run parameters, so "no data" was too
+  strong).
 
 ## Reproduce
 
     pip install -r requirements.txt
-    pytest                                   # 103 tests
+    pytest                                   # 123 tests
     python scripts/make_all.py               # all results/*.csv and figures/*
 
-`make_all.py` runs `make_phase1_results.py`, `make_phase1b_results.py` and
-`make_phase2_results.py`; each can also be run alone. Regenerating gives byte-identical files
-except `results/computational_cost.csv` (timings vary from run to run; the committed values are the
-reference ones). `notebooks/results.ipynb` only reads `results/` and redraws the figures inline,
-in report order; it writes nothing.
+`make_all.py` runs `make_phase1_results.py`, `make_phase1b_results.py`,
+`make_phase2_results.py`, `make_prof_results.py`, `make_checks_results.py` and
+`make_readme_figures.py`; each can also be run alone. Regenerating gives byte-identical files
+except `results/computational_cost.csv` (timings vary; the committed values are the reference
+ones: restore it with `git checkout` unless the timings are meant to change).
+
+`notebooks/results.ipynb` is the numerical companion of `results.md`: same sections (2–7) and
+figure/table numbers, plus appendices for verification and computational cost. It only reads
+`results/` and `figures/`, needs only pandas and IPython, and writes nothing. Re-execute it after
+`make_all.py`: `python -m nbconvert --to notebook --execute --inplace notebooks/results.ipynb`.
+
+## Where each result is written up
+
+| Document | Content | Main sources |
+| --- | --- | --- |
+| `README.md` | summary, main figure, conclusions, how to reproduce | `h3_accumulation_table.csv`, `LD_sensitivity.csv` |
+| `model.md` | system, scheme, hypotheses H1–H4, equations, Test 13 parameters | `source_time_scale.csv`, `julia_state_at_tstar.csv` |
+| `numerical_methods.md` | base code, series, stable evaluation, solvers, verification, cost | `verification_series_vs_fd.csv`, `fv_grid_refinement.csv`, `computational_cost.csv` |
+| `results.md` | comparison with Julia, 2D effect, H1 check, variable ΔH and `dn_a/dt`, stored H₂, tubes and truck scale | all other `results/*.csv` |
+| `notebooks/results.ipynb` | every table and figure of `results.md`, in the same order | `results/`, `figures/` |
 
 ## Repository layout
 
@@ -43,53 +173,43 @@ analytical2d/          python package
   series.py            Θ(ξ,η), field T(r,z), ΔT_max, means, stable Φ_n, optional H3 term (Π)
   fd.py                finite-volume solver of the same steady problem (verification)
   transient.py         transient 2D finite-volume solver, Crank–Nicolson (validation of H1)
-  ndot.py              bed-average adsorption rate ṅ̄_a(t*) (provider: julia now, prof later)
+  ndot.py              bed-average adsorption rate ṅ̄_a(t*): providers "prof" (default) and "julia"
   source.py            phase 2: radial source q(ξ) with ΔH(n_a) + fixed-point iteration
   reference.py         read Julia CSVs: t*, T_w = T(R,t*), sources, histories, run times
-  study.py             result tables (phase 1 and 1b)
-tests/                 pytest (103): limits, FD agreement, energy balance, known values
-scripts/               make_all.py, make_phase1_results.py, make_phase1b_results.py,
-                       make_phase2_results.py; julia/ = verbatim copies of the Julia scripts
-                       that produced the reference run (see data README)
-notebooks/results.ipynb  read-only view of all tables and figures, in report order
-results/               17 CSV (committed)
-figures/               7 vector PDF + phase2_dH_radial.png (check plot) (committed)
+  performance.py       stored-hydrogen metric n̄_a = (1/V)∫ n_a(P*,T) dV (Gauss-Legendre)
+  study.py             result tables (phase 1, 1b, delivery checks, professor's rate)
+third_party/dnadt/     dnadt.py (professor's package, unmodified) + NOTICE.md
+tests/                 pytest (123): limits, FD agreement, energy balance, known values, providers
+scripts/               make_all.py and the six make_*.py scripts; julia/ = verbatim copies of the
+                       Julia scripts that produced the reference run
+notebooks/results.ipynb  numerical companion of results.md (read-only view)
+results/               CSV tables cited by the documents
+figures/               PDF + PNG of every figure, physical_scheme.svg, phase2_dH_radial.png
 data/julia_t13_bcb7a29/  bundled Julia reference outputs (read-only) + provenance README
 docs/                  model_2D_derivation.tex (main.tex and FIGURES.md are local only)
-prototypes/            early verification scripts (reference only; the variable-dH one is the
-                       superseded pressure-weighted variant)
+prototypes/            early verification scripts (reference only)
 ```
 
-## Hard constraints
+Do not commit `docs/main.tex`, `docs/FIGURES.md` or `docs/main.before-review.tex` (in `.gitignore`).
 
-- **Do not modify `HydrogenAdsorption.jl`.** Only read its outputs (CSV files). The files used
-  are bundled read-only in `data/julia_t13_bcb7a29/` (byte-identical copy of
-  `../Kieraan-HydrogenAdsorption.jl-bcb7a29/outputs/`: charge_temperature_profiles,
-  charge_timeseries_data, charge_mass_profiles, extra/t13_base/summary.csv and meta.txt), which
-  is the default folder of `reference.py`; override with the `JULIA_OUTPUTS` environment
-  variable. Never edit the files in `data/` (a test compares them with the originals when the
-  Julia folder is present); if the Julia run changes, re-copy them. Provenance of the
-  reference run: `data/julia_t13_bcb7a29/README.md` (status: partially verified).
-- Python 3.11+, numpy, scipy (`scipy.special`), pandas, matplotlib, pytest. No other dependencies.
-- Every numerical claim that goes into the report must come from a script or test in this repo.
-- Do not commit `docs/main.tex` or `docs/FIGURES.md` (both in `.gitignore`).
+---
 
-## Report plan (8 pages) and where each number comes from
+*The sections below are the working reference (written with Claude in a separate chat). They are
+the values and equations Claude must keep consistent with the code.*
 
-| Section | Content | Source in the repo |
-| --- | --- | --- |
-| 1 Introduction | motivation, objective | – |
-| 2 Model | derivation, hypotheses H1–H3 | already written |
-| 3 Implementation and verification | series, eigenvalues, stable Φ_n, FD, energy balance | **`results/verification_series_vs_fd.csv`** (REPORT table), `series_convergence.csv` |
-| 4.1 Comparison with Julia | T(r) at t*, origin of the gap | **`figures/fig1_midplane_profile_vs_julia.pdf`**, `midplane_summary_vs_julia.csv`, `h3_accumulation_table.csv` |
-| 4.2 2D effect | ΔT_max and T̄ vs L/D | **`figures/fig2_LD_sensitivity.pdf`**, `LD_sensitivity.csv` (backup: fig5 maps, fig3 Biot) |
-| 4.3 Validation of H1 | transient vs pseudo-steady vs L/D (Check 2) | **`figures/fig7_pseudo_steady_error_vs_LD.pdf`**, `pseudo_steady_error_vs_LD.csv`, `transient_convergence.csv` (backup: fig6) |
-| 4.4 Other results (short) | variable ΔH, cost, truck scale | `phase2_variable_dH.csv`, `computational_cost.csv`, `truck_design_limits.csv` (backup: fig9) |
-| 5 Conclusions | findings, design recommendations | – |
+## Technical constraints *(working reference)*
 
-Bold = the 4 items chosen for the report; everything else is backup (cite numbers in the text).
+- Python 3.11+ with numpy, scipy (`scipy.special`), pandas, matplotlib, pytest. No other
+  dependencies.
+- Julia outputs: `reference.py` reads `data/julia_t13_bcb7a29/` by default (override with the
+  `JULIA_OUTPUTS` environment variable). Never edit the files in `data/`: they are byte-identical
+  copies of `../Kieraan-HydrogenAdsorption.jl-bcb7a29/outputs/` and a test compares them when
+  that folder is present. If the Julia run changes, re-copy them.
+- Adiabatic limit, one definition everywhere: ΔT_ad = (1/[ρĉ]eff) ∫0^t* q dt + (T0 − T∞) with
+  the Julia source history = 62.3 K (`study.adiabatic_rise`). The constant-source value
+  q(t*) t*/[ρc]eff = 54.4 K is not used.
 
-## Key results (Test 13, t* = 1042 s, mid-plane)
+## Key results (Test 13, t* = 1042 s, mid-plane) *(working reference)*
 
 Inputs measured from the Julia run: T(0) = 306.45 K, T(R) = 289.85 K, T(0) − T(R) = 16.60 K
 (16.64 K vs the steel wall), dP/dt(t*) = 9.93 kPa/s → q_comp = 4.87 kW/m³,
@@ -133,15 +253,18 @@ with T_steel. Π = 0.609. Model B wall at steady state 291.7 K vs 289.9 K in Jul
 - Julia: 31.85 s (charge stage, IDA, 601 nodes) and 60 s (full cycle). Literature: ≈ 48 s per cycle.
 
 **Truck scale (indicative):**
-- A single vessel (V = 0.1–0.5 m³, L/D 0.5–6) gives a pseudo-steady ΔT_max of 160–1500 K. That is above the adiabatic bound of 54 K, so H1 is not valid (Fo ≪ 1).
+- A single vessel (V = 0.1–0.5 m³, L/D 0.5–6) gives a pseudo-steady ΔT_max of 160–1500 K. That is above the adiabatic limit of 62.3 K, so H1 is not valid (Fo ≪ 1); these are not predicted temperatures.
 - The radius that keeps ΔT_max ≤ 20 / 40 K is 3.6–4.9 / 5.4–6.9 cm, which means a bundle of tubes.
 
-**Phase 2 (provisional Julia rate):**
-- ṅ̄_a = 7.82e-3 mol/(kg s), from backward stencils 1/3/5 at t* (spread 0.27 %); dP/dt* = 9938 Pa/s.
-- Converges in 2 iterations. ΔH axis/wall 4484/4400 J/mol (+1.9 %); q varies by 1.25 %.
-- T(0,½) 309.60 → 309.67 K: +0.07 K (0.27 % of the rise).
+**Phase 2 (variable ΔH, model B; `phase2_variable_dH_prof.csv` default, `phase2_variable_dH.csv` cross-check):**
+- Rate ṅ̄_a at t*: 7.910e-3 mol/(kg s) from `dnadt.py` (default) and 7.823e-3 from the Julia run
+  (backward stencils 1/3/5, spread 0.27 %); the closed form is 1.1 % higher. dP/dt* = 9938 Pa/s.
+- Converges in 2 iterations. ΔH axis/wall 4485/4400 J/mol (+1.9 %); q varies by about 1.3 %.
+- T(0,½): 309.80 → 309.87 K (+0.076 K, 0.28 %) with the default; 309.60 → 309.67 K (+0.073 K) with the Julia rate.
+- Closed form at the Julia state reproduces the Julia rate within 0.6–1.1 % (110–1042 s); the 0-D
+  trajectory with reference parameters gives the source within 0.2 % (`ndot_prof_vs_julia.csv`).
 
-## Model (dimensionless)
+## Model (dimensionless) *(working reference)*
 
 ξ = r/R, η = z/L, ε = R/L, Θ = keff (T − T_ref)/(q_ref R²), s(ξ) = q/q_ref.
 
@@ -202,7 +325,7 @@ Optional check, not implemented: distributing the adsorption rate through the is
 FV grid as `fd.py`, θ = T − T_ref(t) (T_ref = T∞ for Robin, T_w(t) for model A), Crank–Nicolson
 with 2 initial backward-Euler steps, LU factorised once, T0 = 281 K, 0–1042 s, [ρc]eff constant.
 
-## Inputs from the Julia run (reference.py)
+## Inputs from the Julia run (reference.py) *(working reference)*
 
 - t* = time of max T(0,t) during charge (Test 13: end of charge, 1042 s).
 - T_w = T(R, t*) for model A.
@@ -210,7 +333,7 @@ with 2 initial backward-Euler steps, LU factorised once, T0 = 281 K, 0–1042 s,
 - q_comp = εb dP/dt at t*.
 - Optional: subtract uniform accumulation [ρc]eff dT̄/dt.
 
-## Test 13 parameters (Conradie et al.)
+## Test 13 parameters (Conradie et al.) *(working reference)*
 
 R = 0.0469 m, L = 0.361 m (L/D = 3.85), V = 2.4946e-3 m³, εb = 0.49, ρs = 517.6 kg/m³,
 cps = 825 J/(kg K), ks = 0.646, kg = 0.206 W/(m K), keff = 0.430 W/(m K),
@@ -220,7 +343,7 @@ M_H2 = 2.0159e-3 kg/mol, ṁ = 2.023e-5 kg/s, t_ch = 1042 s, P(t_ch) = 9.27 MPa,
 T∞ = 282.5 K, T_H2 = 297.6 K, h = 36 W/(m²K), wall e = 3.9 mm, kw = 13 W/(m K),
 U = [(e/2)/kw + 1/h]^{-1} = 35.8 W/(m²K) → Bi_r = 3.90; Bi_L = 30 if the same U is assumed on the end caps.
 
-## Verification (tests reproduce these)
+## Verification (tests reproduce these) *(working reference)*
 
 - Model A, ε→0: Θ(ξ,½) → (1−ξ²)/4 (0.25, 0.1875, 0.0475 at ξ = 0, 0.5, 0.9) to < 1e-6.
 - Model A, L/D = 1: Θ(0,½) = 0.2006636 on the axis (0.200662 is the value at ξ = 0.0025, first FD cell).
@@ -242,7 +365,10 @@ U = [(e/2)/kw + 1/h]^{-1} = 35.8 W/(m²K) → Bi_r = 3.90; Bi_L = 30 if the same
 ## Workflow
 
 - Run `pytest` after any change.
-- Regenerate outputs with `scripts/make_all.py`, or with the single phase script you changed.
-- Check that unrelated CSVs did not change. `computational_cost.csv` always changes: restore it with `git checkout` unless the timings are meant to be updated.
-- Commit and push to the private GitHub repo (`origin`, branch `main`).
-- Keep functions small and documented. Report Section 3 describes the algorithm, the numerical method and the conservation check.
+- Regenerate outputs with `scripts/make_all.py`, or with the single script you changed, then
+  re-execute `notebooks/results.ipynb`.
+- Check that unrelated CSVs did not change. `computational_cost.csv` always changes: restore it
+  with `git checkout` unless the timings are meant to be updated.
+- When a number in the documents changes, tell me which file and line: I edit the text myself.
+- Commit and push only when I ask (`origin`, branch `main`).
+- Keep functions small and documented.

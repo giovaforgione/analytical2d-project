@@ -1,6 +1,7 @@
-"""Generate all phase-1 numbers (results/*.csv) and figures (figures/*.pdf).
+"""Generate all phase-1 numbers (results/*.csv) and figures (figures/*.pdf and .png).
 
-Figures are written as vector PDF only; ``save`` (shared by all scripts) can also show them
+Figures are written as vector PDF and as PNG (for the Markdown pages); ``save`` (shared by
+all scripts) can also show them
 inline when ``SHOW = True`` (notebook).
 
 Run from the project root:  python scripts/make_phase1_results.py
@@ -41,9 +42,10 @@ SHOW = False    # also display the figure inline (set True in the notebook)
 
 
 def save(fig, name):
-    """Write figures/<name>.pdf (vector, for the report); optionally show it inline."""
+    """Write figures/<name>.pdf (vector) and .png (for the Markdown pages); optionally show."""
     if SAVE:
         fig.savefig(FIG / f"{name}.pdf", metadata={"CreationDate": None})  # reproducible PDFs
+        fig.savefig(FIG / f"{name}.png", dpi=200)
     if SHOW:
         show(fig)
     plt.close(fig)
@@ -63,9 +65,9 @@ def fig_profile(prof, summ, st):
     r = prof["r_m"] * 1e3
     ax.plot(r, prof["T_julia"], color=C_J, lw=2, label=r"HydrogenAdsorption.jl, $t^*$")
     ax.plot(r, prof["T_A"], color=C_A, label="Model A, $q$")
-    ax.plot(r, prof["T_A_qnet"], color=C_A, ls="--", label=r"Model A, $q-[\rho c]\,\dot{\bar T}$")
+    ax.plot(r, prof["T_A_qnet"], color=C_A, ls="--", label=r"Model A, $q-[\rho\hat c]_{eff}\,\dot{\bar T}$")
     ax.plot(r, prof["T_B"], color=C_B, label="Model B, $q$")
-    ax.plot(r, prof["T_B_qnet"], color=C_B, ls="--", label=r"Model B, $q-[\rho c]\,\dot{\bar T}$")
+    ax.plot(r, prof["T_B_qnet"], color=C_B, ls="--", label=r"Model B, $q-[\rho\hat c]_{eff}\,\dot{\bar T}$")
     ax.set_xlabel("$r$ (mm)")
     ax.set_ylabel(r"$T(r, L/2)$ (K)")
     ax.set_xlim(0, TEST13.R * 1e3)

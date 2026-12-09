@@ -1,0 +1,2 @@
+provider,ndot_mol_per_kg_s,ndot_spread_pct,Pdot_Pa_per_s,iterations,T_centre_uniform_K,T_centre_variable_K,shift_K,shift_pct,dH_axis_J_per_mol,dH_wall_J_per_mol,q_axis_W_m3,q_wall_W_m3,q_variation_pct
+prof (dnadt.py closed form at the reference state at t*),0.007910135483188984,,9938.346106003026,2,309.7954770642688,309.87179203523976,0.07631497097094098,0.2795883390909521,4485.306161238074,4400.050932362115,14235.49425344495,14057.474010055206,1.2663743376826186

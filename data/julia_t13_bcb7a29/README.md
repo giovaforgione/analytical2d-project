@@ -30,11 +30,16 @@ To read another set of outputs, set `JULIA_OUTPUTS` to that folder.
   "1-s output of `extra_runs2.jl`".
 - No other file in the package or in this repository's git history writes `extra/t13_base`.
 
-**Command.** The exact command line was not recorded (there is no log). The script uses
-relative paths (`include("cycle_runner.jl")`, `outputs/extra/...`), so it must be run from
-the package root, and the package's documented convention is `julia --project=. <script>.jl`.
-The command was therefore presumably `julia --project=. extra_runs2.jl`, run in
-`Kieraan-HydrogenAdsorption.jl-bcb7a29/`; this is inferred, not recorded.
+**Command (recorded).** Run on 2026-11-07 in `Kieraan-HydrogenAdsorption.jl-bcb7a29/`, with
+the environment variable `GKSwstype=100` (headless plotting) set:
+
+    julia --project=. -e "using Pkg; Pkg.instantiate()"     # 10 min 13 s, first run
+    julia --project=. extra_runs2.jl                        # 2 min 06 s, finished 19:02
+
+The console output was saved to `outputs_mine/run_extra_runs2.log` in the package folder
+(outside this repository); it contains the line `t13_base done: [31.8, 13.0, 15.2] s`, the same solve
+times as `meta.txt`. `outputs/` did not exist before this run, so no earlier file was
+overwritten.
 
 **Julia version.** 1.13.3. This is the `julia_version` in the package's `Manifest.toml`
 (file timestamp 2026-11-07 18:49), and `julia --version` on this machine also gives 1.13.3.
@@ -53,10 +58,11 @@ https://github.com/Kieraan/HydrogenAdsorption.jl.
 - solver: IDA (dense LAPACK), reltol = 1e-3, abstol = 1e-6; output sampled every 1 s.
 
 **Dates.** File timestamps of `extra/t13_base/summary.csv` and `meta.txt`:
-2026-11-07 19:01:50 (local time). These are file timestamps, not a recorded run date.
+2026-11-07 19:01:50 (local time), consistent with the recorded run above.
 The three `charge_*.csv` files have file timestamps of 2026-11-16 16:07. They are written by
 `finite_model_xiao.jl` of the same package (`CSV.write("outputs/charge_...csv")`), which is
-not copied here.
+not copied here; that run was `julia --project=. finite_model_xiao.jl` (with `GKSwstype=100`),
+63 s, log `outputs_mine/run_finite_model_xiao_2.log` in the package folder.
 
 **SHA-256** (`Get-FileHash -Algorithm SHA256`):
 

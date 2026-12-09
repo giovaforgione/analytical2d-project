@@ -72,7 +72,7 @@ def fig_pseudo_steady(tab, runs):
         d = tab[tab.model == model].sort_values("LD")
         a2.plot(d.LD, 100 * d.rel_err_dT_ps, color=c, marker="o", ms=4, label=f"Model {model}, $q$")
         a2.plot(d.LD, 100 * d.rel_err_dT_ps_net, color=c, ls="--", marker="s", ms=4,
-                label=rf"Model {model}, $q-[\rho c]\,\dot{{\bar T}}$")
+                label=rf"Model {model}, $q-[\rho\hat c]_{{eff}}\,\dot{{\bar T}}$")
     a2.axhline(0, color=INK2, lw=0.8)
     a2.set_xscale("log")
     a2.set_xticks(LDs, [f"{v:g}" for v in LDs])
@@ -120,7 +120,7 @@ def fig_truck(cur, lim):
                         label=f"$U$ = {U:g}" if tch == 1042.0 else None)
         ad = cur.dT_adiabatic_K.iloc[0]
         ax.axhline(ad, color=INK2, lw=1, ls="-.")
-        ax.text(6.0, ad * 1.08, f"adiabatic bound {ad:.0f} K", color=INK2, fontsize=6.5, ha="right")
+        ax.text(6.0, ad * 1.08, f"adiabatic limit {ad:.0f} K", color=INK2, fontsize=6.5, ha="right")
         for dT in (20, 40):
             ax.axhline(dT, color=INK2, lw=0.8, ls=":")
             ax.text(0.55, dT * 1.06, f"{dT} K", color=INK2, fontsize=6.5)

@@ -15,9 +15,11 @@ def res():
     return source.solve_variable_dH(ND, PS, PD, NA)
 
 
-def test_prof_provider_not_implemented():
-    with pytest.raises(NotImplementedError):
-        ndot.ndot_bar(source="prof")
+def test_prof_provider_available():
+    """The professor's provider is implemented and is the default (tests in test_ndot_prof.py)."""
+    r = ndot.ndot_bar(source="prof")
+    assert np.isfinite(r) and r > 0
+    assert ndot.ndot_bar() == r
 
 
 def test_constant_dH_reproduces_phase1_model_B():
@@ -61,7 +63,7 @@ def test_julia_provider_sanity():
     d = ndot.ndot_bar("julia", details=True)
     assert d["t_star"] == pytest.approx(TEST13.t_ch)
     assert 8.0 < d["na_bar"] < 9.0
-    assert d["ndot"] == pytest.approx(ndot.ndot_bar()) and d["ndot_spread_pct"] < 3.0
+    assert d["ndot"] == pytest.approx(ndot.ndot_bar("julia")) and d["ndot_spread_pct"] < 3.0
     q = TEST13.rho_s * (1 - TEST13.eps_b) * source.delta_H(d["na_bar"]) * d["ndot"] \
         + TEST13.eps_b * d["Pdot"]
     assert 13e3 < q < 15e3

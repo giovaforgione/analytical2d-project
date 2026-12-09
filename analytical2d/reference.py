@@ -31,6 +31,7 @@ JULIA_SCRIPTS = ("cycle_runner.jl", "extra_runs2.jl")   # copied verbatim to scr
 
 
 def outputs_dir() -> Path:
+    """Folder of the Julia outputs: $JULIA_OUTPUTS if set, else the bundled data folder."""
     return Path(os.environ.get("JULIA_OUTPUTS", DEFAULT_OUTPUTS))
 
 
@@ -44,15 +45,18 @@ def read_profiles(kind: str = "temperature", folder: Path | None = None):
 
 
 def read_summary(stage: str = "charge", folder: Path | None = None) -> pd.DataFrame:
+    """1-s dense output of the reference run (extra/t13_base/summary.csv), one stage."""
     df = pd.read_csv((folder or outputs_dir()) / "extra" / "t13_base" / "summary.csv")
     return df[df["stage"] == stage].reset_index(drop=True)
 
 
 def read_timeseries(folder: Path | None = None) -> pd.DataFrame:
+    """Pressure, mean density and steel temperature against time (charge_timeseries_data.csv)."""
     return pd.read_csv((folder or outputs_dir()) / "charge_timeseries_data.csv")
 
 
 def read_mass(folder: Path | None = None) -> pd.DataFrame:
+    """Gas, adsorbed and total H2 mass against time (charge_mass_profiles.csv)."""
     return pd.read_csv((folder or outputs_dir()) / "charge_mass_profiles.csv")
 
 
@@ -101,6 +105,7 @@ class ReferenceState:
 
 
 def peak_time(summary: pd.DataFrame) -> float:
+    """t* = time of the maximum centre temperature T(0, t) in a summary table, s."""
     return float(summary.loc[summary["T_center"].idxmax(), "t"])
 
 

@@ -6,7 +6,7 @@ Every function returns a pandas DataFrame (numbers for the report); figures are 
 import numpy as np
 import pandas as pd
 
-from . import fd, reference, series
+from . import fd, ndot, reference, series
 from .params import TEST13, Test13, eps_from_LD
 
 INF = np.inf
@@ -398,6 +398,27 @@ def _R_for_limit(q, U, keff, dT):
     return (-b + np.sqrt(b * b + 4 * a * dT)) / (2 * a)
 
 
+T0_CHARGE = 281.0     # K, initial bed temperature of Test 13
+
+
+def adiabatic_rise(p: Test13 = TEST13, scale: float = 1.0) -> float:
+    """Adiabatic limit at t*, the one definition used everywhere (K above the bath):
+
+        dT_ad = (1/[rho c]eff) int_0^t* q(t) dt + (T0 - T_inf)
+
+    with the uniform source history q(t) = q_ads + eps_b dP/dt of the Julia run (1-s dense
+    output) and T0 = 281 K: the temperature rise above the bath that no point of the bed can
+    exceed at t* when the walls remove no heat. ``scale`` multiplies q(t) (the integral does
+    not change when the history is compressed in time and amplified by the same factor).
+    The constant-source estimate q(t*) t*/[rho c]eff (54.4 K) is lower because q(t) > q(t*)
+    for t < t*; it is not used.
+    """
+    h = reference.source_history(p)
+    t = h["t"].to_numpy()
+    q_int = float(np.trapezoid((h["q_ads"] + h["q_comp"]).to_numpy(), t))
+    return scale * q_int / p.rhoc_eff + (T0_CHARGE - p.T_inf)
+
+
 def truck_design(p: Test13 = TEST13, q13: float | None = None, Vs=(0.1, 0.5),
                  LDs=None, Us=(35.8, 200.0, 500.0), t_chs=(1042.0, 900.0),
                  limits=(20.0, 40.0), N=N_TERMS):
@@ -410,9 +431,12 @@ def truck_design(p: Test13 = TEST13, q13: float | None = None, Vs=(0.1, 0.5),
     and the radius that gives the limit for an infinite cylinder (1D Robin, upper bound),
     with the L/D a single vessel would need and the number of tubes of that radius at L/D = 6.
     Validity of the pseudo-steady assumption (H1): Fo = alpha t_ch/R^2 (Test 13: 0.76) and
-    the adiabatic bound q t_ch/[rho c]eff that no transient rise can exceed.
+    the adiabatic limit ``adiabatic_rise`` (Test 13 source history scaled to the same q at
+    t*; the same for every t_ch), that no transient rise can exceed.
     """
-    q13 = q13 if q13 is not None else reference.reference_state(p).q_total
+    q_star = reference.reference_state(p).q_total
+    q13 = q13 if q13 is not None else q_star
+    dT_ad = adiabatic_rise(p, q13 / q_star)
     LDs = np.round(np.arange(0.5, 6.0001, 0.25), 4) if LDs is None else np.asarray(LDs)
     rows = []
     for V in Vs:
@@ -428,7 +452,7 @@ def truck_design(p: Test13 = TEST13, q13: float | None = None, Vs=(0.1, 0.5),
                                      Bi_r=Bir, Bi_L=BiL, dTmax_K=q * R ** 2 / p.keff * th,
                                      dTmax_1D_K=_dT_1D_robin(q, R, U, p.keff),
                                      Fo=p.keff / p.rhoc_eff * tch / R ** 2,
-                                     dT_adiabatic_K=q * tch / p.rhoc_eff))
+                                     dT_adiabatic_K=dT_ad))
     cur = pd.DataFrame(rows)
     lim = []
     for (V, U, tch), d in cur.groupby(["V_m3", "U", "t_ch"]):
@@ -454,5 +478,225 @@ def truck_design(p: Test13 = TEST13, q13: float | None = None, Vs=(0.1, 0.5),
                             LD_needed_1D=V / (2 * np.pi * R1 ** 3),
                             n_tubes_at_LD6=V / (12 * np.pi * R1 ** 3),
                             Fo_at_R_max=p.keff / p.rhoc_eff * tch / R1 ** 2,
-                            dT_adiabatic_K=q * tch / p.rhoc_eff))
+                            dT_adiabatic_K=dT_ad))
     return cur, pd.DataFrame(lim)
+
+
+# ---------------------------------------------------------------- delivery checks (G2-G4)
+def fv_grid_refinement(p: Test13 = TEST13, grids=((50, 100), (100, 200), (200, 400), (400, 800))):
+    """Steady finite-volume solver against the series on successively refined grids.
+
+    Cases: model B for Test 13 (Bi_r 3.9, Bi_L 30) and model A at L/D = 3.85. Error measures:
+    max over all cells of |Theta_series - Theta_FV| / Theta_max, and the difference at the
+    cell next to the axis at mid-height. Observed order = log2(e_coarse / e_fine) between
+    consecutive grids (each grid halves the spacing).
+    """
+    cases = [("B", p.LD, p.Bi_r, p.Bi_L, N_TERMS), ("A", 3.85, INF, INF, 400)]
+    rows = []
+    for model, LD, Bir, BiL, N in cases:
+        eps = eps_from_LD(LD)
+        sol = series.Solution(eps, Bir, BiL, N)
+        prev = None
+        for Nr, Nz in grids:
+            f = fd.solve(eps, Bir, BiL, Nr, Nz)
+            th = sol.theta(f.xi, f.eta)
+            jm = Nz // 2
+            e_max = float(np.max(np.abs(th - f.theta)) / np.max(th))
+            e_axis = float(abs(th[jm, 0] - f.theta[jm, 0]) / th[jm, 0])
+            rows.append(dict(model=model, LD=LD, Bi_r=Bir, Bi_L=BiL, N_terms=N, Nr=Nr, Nz=Nz,
+                             max_err_over_max=e_max, axis_mid_rel_err=e_axis,
+                             order_max=np.log2(prev[0] / e_max) if prev else np.nan,
+                             order_axis=np.log2(prev[1] / e_axis) if prev else np.nan,
+                             fv_energy_rel_err=f.energy_balance()["rel_err"]))
+            prev = (e_max, e_axis)
+    return pd.DataFrame(rows)
+
+
+def source_time_scale(p: Test13 = TEST13, windows=(30.0, 60.0, 120.0)) -> pd.DataFrame:
+    """Time scale of the source at t* and its ratio to the slowest conduction mode (H1).
+
+    q(t) = q_ads(t) + eps_b dP/dt(t) from the Julia 1-s dense output
+    (``reference.source_history``: q_ads = rho_s (1-eps_b) dH_mean dna_mean/dt).
+    dq/dt at t* (last sample of the charge) = slope of a least-squares line through the
+    samples in [t* - w, t*], for each window w; t_q = q(t*)/|dq/dt|.
+    tau_1 = R^2 [rho c]eff/(keff mu_1^2), mu_1 = 2.405 (imposed wall) or the first Robin root
+    for Bi_r (convective wall). H1 error estimate ~ exp(-t*/tau_1) + tau_1/t_q.
+    """
+    from . import eigen
+    h = reference.source_history(p)
+    t = h["t"].to_numpy()
+    q = (h["q_ads"] + h["q_comp"]).to_numpy()
+    t_star, q_star = t[-1], q[-1]
+    taus = {"A (imposed wall)": eigen.dirichlet_eigenvalues(1)[0],
+            "B (Bi_r = %.2f)" % p.Bi_r: eigen.robin_eigenvalues(p.Bi_r, 1)[0]}
+    rows = []
+    for w in windows:
+        m = t >= t_star - w
+        dqdt = float(np.polyfit(t[m] - t_star, q[m], 1)[0])
+        t_q = q_star / abs(dqdt)
+        for name, mu1 in taus.items():
+            tau1 = p.R ** 2 * p.rhoc_eff / (p.keff * mu1 ** 2)
+            rows.append(dict(window_s=w, t_star_s=t_star, q_W_m3=q_star, dqdt_W_m3_s=dqdt,
+                             t_q_s=t_q, wall=name, mu_1=mu1, tau_1_s=tau1,
+                             tau1_over_tq=tau1 / t_q, exp_minus_tstar_over_tau1=np.exp(-t_star / tau1),
+                             H1_error_estimate=np.exp(-t_star / tau1) + tau1 / t_q))
+    return pd.DataFrame(rows)
+
+
+def peak_timing(p: Test13 = TEST13) -> pd.DataFrame:
+    """When the reference run reaches its maxima during the charge (Julia 1-s dense output).
+
+    Rows: centre temperature T(0, t); centre-to-wall difference T(0, t) - T(R, t) (T_edge,
+    bed side of the steel wall); total source q(t) = q_ads + eps_b dP/dt
+    (``reference.source_history``). For each: time of the maximum, the maximum, the value at
+    t* and the relative difference of the value at t* from the maximum.
+    """
+    s = reference.read_summary()
+    t = s["t"].to_numpy()
+    h = reference.source_history(p)
+    series_ = {"T(0,t) [K]": s["T_center"].to_numpy(),
+               "T(0,t) - T(R,t) [K]": (s["T_center"] - s["T_edge"]).to_numpy(),
+               "q(t) [W/m3]": (h["q_ads"] + h["q_comp"]).to_numpy()}
+    times = {"T(0,t) [K]": t, "T(0,t) - T(R,t) [K]": t, "q(t) [W/m3]": h["t"].to_numpy()}
+    t_star = reference.peak_time(s)
+    rows = []
+    for name, y in series_.items():
+        tt = times[name]
+        i, j = int(np.argmax(y)), int(np.abs(tt - t_star).argmin())
+        rows.append(dict(quantity=name, t_max_s=float(tt[i]), value_max=float(y[i]),
+                         t_star_s=float(tt[j]), value_at_tstar=float(y[j]),
+                         rel_diff_tstar_vs_max_pct=100 * (y[j] / y[i] - 1)))
+    return pd.DataFrame(rows)
+
+
+def tube_transient_check(p: Test13 = TEST13, Rs=(0.036, 0.05, 0.069, 0.15), LD=1.0,
+                         Nr=40, Nz=80, dt=1.0) -> pd.DataFrame:
+    """Single tube, transient 2D vs the steady estimates, Test 13 source history.
+
+    Each tube has radius R, L = 2 LD R, the Test 13 bed and wall (U = 35.8 W/(m2 K) on the
+    lateral wall and on the end caps, bath T_inf, T0 = 281 K) and the uniform source history
+    q(t) of Test 13 per unit volume (no thermal feedback on the source, so the transient rise
+    is conservative). Compared at t* = 1042 s:
+      transient: T(0, L/2) - T_inf and T(0, L/2) - T(R, L/2);
+      steady 2D series with q(t*) (model B at this L/D);
+      steady infinite cylinder q R^2/(4 keff) + q R/(2U) (peak rise over the bath);
+      adiabatic limit ``adiabatic_rise``: int_0^t* q dt/[rho c]eff + (T0 - T_inf).
+    Also Fo = alpha t*/R^2 and the penetration depth sqrt(alpha t*).
+    """
+    from dataclasses import replace
+    from . import transient
+    h, src = _julia_sources(p)
+    ts = p.t_ch
+    q_star = float(src.q(ts))
+    dT_ad = adiabatic_rise(p)
+    alpha = p.keff / p.rhoc_eff
+    T0 = T0_CHARGE
+    rows = []
+    for R in Rs:
+        L = 2 * LD * R
+        pp = replace(p, R=R, L=L, V=np.pi * R ** 2 * L)
+        r = transient.run(pp, pp.Bi_r, pp.Bi_L, src, Nr=Nr, Nz=Nz, dt=dt, T0=T0)
+        e = r.at(ts)
+        sol = series.model_B(pp.eps, pp.Bi_r, pp.Bi_L, N_TERMS)
+        th0, th1 = sol.theta(np.array([0.0, 1.0]), 0.5)
+        sc = dT_scale(pp, q_star)
+        rows.append(dict(
+            R_m=R, L_m=L, LD=LD, U=pp.U, Bi_r=pp.Bi_r, Bi_L=pp.Bi_L,
+            Fo=alpha * ts / R ** 2, penetration_depth_m=np.sqrt(alpha * ts),
+            tr_T0_minus_Tinf_K=e["T_axis_mid"] - pp.T_inf,
+            tr_T0_minus_TR_K=e["T_axis_mid"] - e["T_wall_mid"],
+            steady2D_T0_minus_Tinf_K=sc * th0, steady2D_T0_minus_TR_K=sc * (th0 - th1),
+            steady_formula_K=_dT_1D_robin(q_star, R, pp.U, pp.keff),
+            dT_adiabatic_K=dT_ad,
+            energy_rel_err=r.energy_rel_err))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- professor's rate (Stage 1)
+PROF_TIMES = (110.0, 300.0, 600.0, 800.0, 1042.0)
+
+
+def prof_vs_julia(p: Test13 = TEST13, times=PROF_TIMES) -> pd.DataFrame:
+    """Adsorption rate and uniform source: professor's closed form against the Julia run.
+
+    Julia: dn_a/dt from the 1-s dense output (volume-mean loading) and, as a check, from the
+    adsorbed-mass history (55 samples, n_a bar = m_ads/[(1-eps_b) rho_s V M_H2], interpolated);
+    q = rho_s (1-eps_b) dH dn_a/dt + eps_b dP/dt.
+    Professor: (i) dnadt_exact at the Julia state (T mean, P, n_a bar, t; reference-run
+    parameters; local dH); (ii) along the package's own lumped trajectory with its default
+    parameters, q of Section 5 (frozen dH, adsorption only) and + eps_b dp/dt; (iii) the same
+    trajectory with the reference-run parameters and local dH.
+    """
+    h = reference.source_history(p)
+    s = reference.read_summary()
+    ts = s["t"].to_numpy()
+    rate_j = np.gradient(s["na_avg_cyl"].to_numpy(), ts, edge_order=2)
+    m = reference.read_mass()
+    tm = m["Time_s"].to_numpy()
+    na_m = m["Adsorbed_Mass_kg"].to_numpy() / ((1 - p.eps_b) * p.rho_s * p.V * ndot.M_H2_BRIEF)
+    rate_m = np.gradient(na_m, tm, edge_order=2)
+    lump_def = ndot.prof_trajectory(p, matched=False, local_dH=False)
+    lump_mat = ndot.prof_trajectory(p, matched=True, local_dH=True)
+    rows = []
+    for t in times:
+        i = int(np.abs(ts - t).argmin())
+        st = ndot.reference_state_prof(t)
+        r_state = ndot.prof_rate(st, p)
+        ld = lump_def.iloc[int(np.abs(lump_def.t - t).argmin())]
+        lm = lump_mat.iloc[int(np.abs(lump_mat.t - t).argmin())]
+        q_j = float(h.q_ads[i] + h.q_comp[i])
+        rows.append(dict(
+            t_s=t, rate_julia=rate_j[i], rate_julia_mass=float(np.interp(t, tm, rate_m)),
+            rate_prof_at_julia_state=r_state,
+            rel_diff_state_pct=100 * (r_state / rate_j[i] - 1),
+            rate_prof_lumped_default=ld.ndot, rate_prof_lumped_matched=lm.ndot,
+            T_mean_julia=st["T_mean"], T_lumped_default=ld["T"], T_lumped_matched=lm["T"],
+            P_julia=st["P"], P_lumped_default=ld["P"], P_lumped_matched=lm["P"],
+            q_ads_julia=float(h.q_ads[i]), q_comp_julia=float(h.q_comp[i]), q_julia=q_j,
+            q_sec5_default=ld.q_ads, q_sec5_default_plus_comp=ld.q_ads + ld.q_comp,
+            q_lumped_matched=lm.q_ads + lm.q_comp,
+            rel_diff_q_sec5_pct=100 * (ld.q_ads / q_j - 1),
+            rel_diff_q_lumped_matched_pct=100 * ((lm.q_ads + lm.q_comp) / q_j - 1)))
+    return pd.DataFrame(rows)
+
+
+def independent_source_check(p: Test13 = TEST13, Nr=50, Nz=100, dt=1.0) -> pd.DataFrame:
+    """2D transient solver (model B, Test 13 geometry L/D = 3.85, Bi_r, Bi_L = U L/keff)
+    driven by three uniform source histories, compared with the Julia reference at t*.
+
+    Sources: the Julia dense output (as in Check 2), and the lumped trajectory of the
+    professor's package with (a) its default parameters and Section-5 q (frozen dH) + eps_b
+    dp/dt, (b) the reference-run parameters and local dH. The lumped trajectory has its own
+    temperature history (one T for the whole tank), so the source is independent of the Julia
+    run but not of its modelling choices. Also the pseudo-steady series with q(t*) of the same
+    source, and its error on the centre-to-wall difference.
+    """
+    from . import transient
+    h, src_j = _julia_sources(p)
+    st = reference.reference_state(p)
+    srcs = {"Julia dense output (reference)": src_j}
+    for name, kw in (("lumped 0-D, package defaults, Section-5 q (frozen dH) + eps_b dP/dt",
+                      dict(matched=False, local_dH=False)),
+                     ("lumped 0-D, reference-run parameters, local dH, + eps_b dP/dt",
+                      dict(matched=True, local_dH=True))):
+        tr = ndot.prof_trajectory(p, **kw)
+        srcs[name] = transient.Sources(tr.t.to_numpy(), tr.q_ads.to_numpy(), tr.q_comp.to_numpy(),
+                                       np.full(len(tr), p.T_inf))
+    sol = series.model_B(p.eps, p.Bi_r, p.Bi_L, N_TERMS)
+    th0, th1 = sol.theta(np.array([0.0, 1.0]), 0.5)
+    rows = []
+    for name, src in srcs.items():
+        r = transient.run(p, p.Bi_r, p.Bi_L, src, Nr=Nr, Nz=Nz, dt=dt)
+        e = r.at(p.t_ch)
+        q = float(src.q(p.t_ch))
+        sc = dT_scale(p, q)
+        dT_tr = e["T_axis_mid"] - e["T_wall_mid"]
+        rows.append(dict(
+            source=name, q_tstar_W_m3=q, T0_tr_K=e["T_axis_mid"], TR_tr_K=e["T_wall_mid"],
+            dT_tr_K=dT_tr, T0_julia_K=st.T_centre, dT_julia_K=st.T_centre - st.T_bed_wall,
+            T0_tr_minus_julia_K=e["T_axis_mid"] - st.T_centre,
+            dT_tr_vs_julia_pct=100 * (dT_tr / (st.T_centre - st.T_bed_wall) - 1),
+            T0_steady_K=p.T_inf + sc * th0, dT_steady_K=sc * (th0 - th1),
+            pseudo_steady_err_dT_pct=100 * (sc * (th0 - th1) / dT_tr - 1),
+            energy_rel_err=r.energy_rel_err))
+    return pd.DataFrame(rows)
