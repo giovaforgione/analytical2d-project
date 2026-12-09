@@ -15,7 +15,7 @@ solver (Section 4). Conradie et al. compared `HydrogenAdsorption.jl` with the me
 histories: 2.01 % average absolute deviation on pressure, mean absolute errors of 1.07, 1.07 and
 1.40 K at centre, half-radius and wall, peak centre temperature within 0.6 K (Conradie et al.,
 2026, pp. 1 and 20). Test 13 is their calibration case: its only adjustable parameter,
-$h = 36$ W/(m² K), was fitted by Xiao et al. to the same data (p. 11).
+$`h = 36`$ W/(m² K), was fitted by Xiao et al. to the same data (p. 11).
 
 ## 2. Comparison with the base case at the peak
 
@@ -27,12 +27,12 @@ the reference run, $q = 9.17 + 4.87 = 14.03$ kW/m³ (heat of adsorption plus com
 
 ![Mid-plane profile against the base case](figures/fig1_midplane_profile_vs_julia.png)
 
-*Figure 1. Radial temperature at mid-height at $t^\ast$: base case and models A and B, with $q$
-and with $q$ minus the accumulation term. Source: `scripts/make_phase1_results.py`.*
+*Figure 1. Radial temperature at mid-height at $`t^\ast`$: base case and models A and B, with $`q`$
+and with $`q`$ minus the accumulation term. Source: `scripts/make_phase1_results.py`.*
 
-*Table 1. Mid-plane temperatures at $t^\ast$. "acc.": the uniform accumulation
-$[\rho \hat c]_{eff}\,d\bar T/dt = 0.44$ kW/m³ of the reference run subtracted from $q$; H3: inlet
-enthalpy kept. Relative difference on $T(0) - T(R)$. Source: `results/h3_accumulation_table.csv`.*
+*Table 1. Mid-plane temperatures at $`t^\ast`$. "acc.": the uniform accumulation
+$`[\rho \hat c]_{eff}\,d\bar T/dt = 0.44`$ kW/m³ of the reference run subtracted from $`q`$; H3: inlet
+enthalpy kept. Relative difference on $`T(0) - T(R)`$. Source: `results/h3_accumulation_table.csv`.*
 
 | Case | $T(0)$ [K] | $T(R)$ [K] | $T(0) - T(R)$ [K] | vs base case |
 | --- | --- | --- | --- | --- |
@@ -58,9 +58,9 @@ centre is 3.15 K high although its centre-to-wall error is the same +7.9 %. In t
 steady resistance predicts. Without wall inertia, the transient solver run in 1D ends at
 309.93 / 291.80 K (centre / wall), like the steady model B (`results/transient_vs_julia_summary.csv`).
 
-**Independent source.** The 2D transient solver (model B, $L/D = 3.85$) was also driven by the
-source of the 0-D trajectory of the course package (closed-form $dn_a/dt$, local $\Delta H$, plus
-$\varepsilon_b\,dP/dt$; reference-run parameters), which uses no temperature, loading or pressure
+**Independent source.** The 2D transient solver (model B, $`L/D = 3.85`$) was also driven by the
+source of the 0-D trajectory of the course package (closed-form $`dn_a/dt`$, local $`\Delta H`$, plus
+$`\varepsilon_b\,dP/dt`$; reference-run parameters), which uses no temperature, loading or pressure
 from the reference run (`results/independent_source_check.csv`):
 
 | Source of the 2D transient run | $q(t^\ast)$ [kW/m³] | $T(0) - T(R)$ at $t^\ast$ [K] | vs base case | pseudo-steady error |
@@ -79,8 +79,8 @@ the same check is off by +77 %, so the source and its parameters matter.
 
 ![Effect of L/D](figures/fig2_LD_sensitivity.png)
 
-*Figure 2. 2D-to-1D ratio of the peak rise and of the volume-mean rise against $L/D$, at fixed
-$R$ and the same $q$. Source: `results/LD_sensitivity.csv`, `scripts/make_phase1_results.py`.*
+*Figure 2. 2D-to-1D ratio of the peak rise and of the volume-mean rise against $`L/D`$, at fixed
+$`R`$ and the same $`q`$. Source: `results/LD_sensitivity.csv`, `scripts/make_phase1_results.py`.*
 
 In model A the peak rise relative to the infinite cylinder is 0.998 at $L/D = 3$, 0.982 at 2,
 0.803 at 1, 0.406 at 0.5 and 0.124 at 0.25. The volume-mean rise responds earlier, because the end
@@ -94,32 +94,32 @@ tank.
 
 ![Effect of the Biot numbers](figures/fig3_biot_sensitivity.png)
 
-*Figure 3. Peak temperature of model B against $\mathrm{Bi}_r$ for several $\mathrm{Bi}_L$, at
-$L/D = 1$ and 3.85 (dotted line: Test 13, $\mathrm{Bi}_r = 3.9$). Source:
+*Figure 3. Peak temperature of model B against $`\mathrm{Bi}_r`$ for several $`\mathrm{Bi}_L`$, at
+$`L/D = 1`$ and 3.85 (dotted line: Test 13, $`\mathrm{Bi}_r = 3.9`$). Source:
 `results/biot_sensitivity.csv`, `scripts/make_phase1_results.py`.*
 
-$\mathrm{Bi}_L$ is assumed (H4), so it was swept. At $L/D = 3.85$ and $\mathrm{Bi}_r = 3.9$, going
-from $\mathrm{Bi}_L = 0$ to $\infty$ changes the peak by 0.04 K and the mean temperature by 2.5 K.
-At $L/D = 1$ the same change lowers the peak from 309.6 to 301.1 K: in short tanks the end caps
+$`\mathrm{Bi}_L`$ is assumed (H4), so it was swept. At $`L/D = 3.85`$ and $`\mathrm{Bi}_r = 3.9`$, going
+from $`\mathrm{Bi}_L = 0`$ to $`\infty`$ changes the peak by 0.04 K and the mean temperature by 2.5 K.
+At $`L/D = 1`$ the same change lowers the peak from 309.6 to 301.1 K: in short tanks the end caps
 become a design variable.
 
 ![Temperature maps](figures/fig5_maps_LD.png)
 
-*Figure 4. Temperature field $T(r, z)$ of model B at $L/D = 1$ and 3.85 (same $R$ and $q$).
+*Figure 4. Temperature field $`T(r, z)`$ of model B at $`L/D = 1`$ and 3.85 (same $`R`$ and $`q`$).
 Source: `scripts/make_phase1_results.py`.*
 
 ## 4. Pseudo-steady check (H1)
 
 ![Pseudo-steady error](figures/fig7_pseudo_steady_error_vs_LD.png)
 
-*Figure 5. Left: transient centre temperature of model A for three $L/D$ (dots: pseudo-steady
-solution with the source frozen at $t^\ast$). Right: error of the pseudo-steady centre-to-wall
+*Figure 5. Left: transient centre temperature of model A for three $`L/D`$ (dots: pseudo-steady
+solution with the source frozen at $`t^\ast`$). Right: error of the pseudo-steady centre-to-wall
 difference. Source: `results/pseudo_steady_error_vs_LD.csv`, `scripts/make_phase1b_results.py`.*
 
 The full 2D transient problem, driven by the time-dependent source of the reference run, was
 compared with the pseudo-steady solution at $t^\ast$.
 
-*Table 2. Relative error of the pseudo-steady $T(0) - T(R)$ against the transient one at $t^\ast$.
+*Table 2. Relative error of the pseudo-steady $`T(0) - T(R)`$ against the transient one at $`t^\ast`$.
 "− acc.": accumulation of the transient run subtracted.*
 
 | $L/D$ | A, $q$ | A, $q$ − acc. | B, $q$ | B, $q$ − acc. |
@@ -143,10 +143,10 @@ With the semi-analytical source (Eq. M22, model B) the hotter axis holds less hy
 isosteric heat is 1.9 % above the wall value and the source varies by about 1.3 % across the
 radius. The centre temperature rises by 0.07 to 0.08 K (0.3 % of the rise above the bath):
 
-*Table 3. Variable $\Delta H$ with the two rate providers. Sources:
+*Table 3. Variable $`\Delta H`$ with the two rate providers. Sources:
 `results/phase2_variable_dH_prof.csv` (default) and `results/phase2_variable_dH.csv`.*
 
-| Rate provider | $\dot{\bar n}_a$ [mol/(kg s)] | $\Delta H$ axis / wall [J/mol] | $q$ axis / wall [kW/m³] | $T(0, L/2)$ uniform → variable [K] | shift | iterations |
+| Rate provider | $`\dot{\bar n}_a`$ [mol/(kg s)] | $`\Delta H`$ axis / wall [J/mol] | $`q`$ axis / wall [kW/m³] | $`T(0, L/2)`$ uniform → variable [K] | shift | iterations |
 | --- | --- | --- | --- | --- | --- | --- |
 | Closed form `dnadt.py` (default) | 7.910e-3 | 4485 / 4400 | 14.24 / 14.06 | 309.80 → 309.87 | +0.076 K (0.28 %) | 2 |
 | Reference run (cross-check) | 7.823e-3 | 4484 / 4400 | 14.13 / 13.96 | 309.60 → 309.67 | +0.073 K (0.27 %) | 2 |
@@ -157,7 +157,7 @@ raises the centre by 0.20 K with either source shape.
 **Closed-form rate against the reference run.** At the state of the reference run, the closed form
 reproduces the reference rate within 0.6 to 1.1 % at every time checked; the 0-D trajectory with
 the reference parameters gives the uniform source within 0.2 % (`results/ndot_prof_vs_julia.csv`).
-Volume-mean and harmonic-mean temperature give the same rate at $t^\ast$ within 0.04 %
+Volume-mean and harmonic-mean temperature give the same rate at $`t^\ast`$ within 0.04 %
 (`results/ndot_prof_options_tstar.csv`).
 
 | $t$ [s] | rate, reference [mmol/(kg s)] | closed form at reference state | difference | $q$ reference [kW/m³] | $q$, 0-D with reference parameters | $q$, package Section 5 |
@@ -184,7 +184,7 @@ $t^\ast$, and freezing the source there loses about 1 % on the largest centre-to
 
 The performance metric is the hydrogen stored in the bed at the end of charge (Eq. M14).
 
-*Table 4. Stored hydrogen at $t^\ast$, Test 13. Source: `results/performance_metric.csv`.*
+*Table 4. Stored hydrogen at $`t^\ast`$, Test 13. Source: `results/performance_metric.csv`.*
 
 | Case | $\bar n_a$ [mol/kg] | H2 [kg/m³ of bed] | fraction of isothermal capacity | vs base case |
 | --- | --- | --- | --- | --- |
@@ -196,8 +196,8 @@ The performance metric is the hydrogen stored in the bed at the end of charge (E
 
 ![Stored hydrogen against L/D](figures/fig10_stored_hydrogen_vs_LD.png)
 
-*Figure 7. Stored hydrogen at $t^\ast$ against $L/D$: 2D model B against its 1D limit
-($\mathrm{Bi}_L = 0$), at frozen $q$. Source: `results/performance_metric_LD.csv`.*
+*Figure 7. Stored hydrogen at $`t^\ast`$ against $`L/D`$: 2D model B against its 1D limit
+($`\mathrm{Bi}_L = 0`$), at frozen $`q`$. Source: `results/performance_metric_LD.csv`.*
 
 All models agree with the base case within 0.4 % on stored hydrogen, although they differ by up to
 8 % on the centre-to-wall difference and 3 K at the centre: at this pressure the loading depends
@@ -218,10 +218,10 @@ transient solver ($L/D = 1$, $U = 35.8$ W/(m² K), no feedback on the source).
 
 ![Single-tube check](figures/fig11_tube_transient_check.png)
 
-*Figure 8. $T(0, L/2) - T_\infty$ at $t^\ast$ against the tube radius. Source:
+*Figure 8. $`T(0, L/2) - T_\infty`$ at $`t^\ast`$ against the tube radius. Source:
 `results/tube_transient_check.csv`, `scripts/make_checks_results.py`.*
 
-*Table 5. Single tube, $L/D = 1$. Source: `results/tube_transient_check.csv`.*
+*Table 5. Single tube, $`L/D = 1`$. Source: `results/tube_transient_check.csv`.*
 
 | $R$ [cm] | Fourier number | transient 2D [K] | steady 2D series [K] | steady 1D formula $qR^2/(4k_{eff}) + qR/(2U)$ [K] | adiabatic limit [K] |
 | --- | --- | --- | --- | --- | --- |
@@ -238,8 +238,8 @@ indicative only.
 
 ![Truck-scale design curves](figures/fig9_truck_scale_design.png)
 
-*Figure 9. Pseudo-steady $\Delta T_{max}$ of a single vessel of 0.1 and 0.5 m³ against $L/D$,
-for three values of $U$ and two fill times; all above the adiabatic limit (dash-dot). Source:
+*Figure 9. Pseudo-steady $`\Delta T_{max}`$ of a single vessel of 0.1 and 0.5 m³ against $`L/D`$,
+for three values of $`U`$ and two fill times; all above the adiabatic limit (dash-dot). Source:
 `results/truck_design_curves.csv`, `scripts/make_phase1b_results.py`.*
 
 ## References

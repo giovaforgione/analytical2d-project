@@ -8,14 +8,14 @@ through the end caps matters.
 
 ![Main result](figures/main_profile_and_LD_effect.png)
 
-*Main figure. (a) Radial temperature at mid-height at the end of charge ($t^\ast = 1042$ s) for
+*Main figure. (a) Radial temperature at mid-height at the end of charge ($`t^\ast = 1042`$ s) for
 Test 13: the 1D reference (black) and the 2D series. Model A (imposed wall temperature) is 1.33 K
 above the reference at the centre, +8.0 % on the centre-to-wall difference (17.93 against
 16.60 K). Model B (convective walls) has +7.9 % on the difference, but its wall is 1.8 K too warm
 (no steel-wall heat capacity). (b) Peak temperature rise of the 2D model divided by the 1D
-value, against the aspect ratio at fixed radius and source. Above $L/D \approx 2$ the 1D peak is
-within 2 % (model A); at $L/D = 1$ the end caps lower the peak by 20 %, at $L/D = 0.5$ by about
-60 % (model A) or 52 % (model B). Test 13 ($L/D = 3.85$) is effectively 1D. Sources:
+value, against the aspect ratio at fixed radius and source. Above $`L/D \approx 2`$ the 1D peak is
+within 2 % (model A); at $`L/D = 1`$ the end caps lower the peak by 20 %, at $`L/D = 0.5`$ by about
+60 % (model A) or 52 % (model B). Test 13 ($`L/D = 3.85`$) is effectively 1D. Sources:
 `results/h3_accumulation_table.csv`, `results/LD_sensitivity.csv`.*
 
 ## Technology and its impact on the energy transition
@@ -42,14 +42,14 @@ comes down to predicting this hot spot quickly.
 
 ## Gap, modification and main result
 
-**Gap.** CFD and finite-element models resolve the $(r, z)$ field, with 2100 cells
+**Gap.** CFD and finite-element models resolve the $`(r, z)`$ field, with 2100 cells
 (Hermosilla-Lara et al., 2007, p. 5), 1452 triangular elements (Xiao et al., 2012b, p. 7), or
-about $3 \times 10^4$ elements for each geometry of a recent aspect-ratio study with $L/D$ from
+about $`3 \times 10^4`$ elements for each geometry of a recent aspect-ratio study with $`L/D`$ from
 0.35 to 7.8 (Gautam et al., 2026, pp. 1 and 11); every geometry is a separate transient run.
 Lumped models are reported up to 126 times faster than CFD (cited by Conradie et al., 2026, p. 4)
 but give no temperature field. The 1D radial model of Conradie et al. simulates a cycle in about
 48 s (p. 10) but neglects axial conduction, which is justified for their slender test tank
-($L/D = 3.85$) and not for short, wide vessels. Eigenfunction solutions for conduction in
+($`L/D = 3.85`$) and not for short, wide vessels. Eigenfunction solutions for conduction in
 cylinders with internal heat sources are classical (Srivastava et al., 2021; Dalir and Nourazar,
 2014). None was found applied to the thermal peak of an adsorption tank.
 
@@ -63,7 +63,7 @@ with the reference run as a cross-check. A 2D transient finite-volume solver che
 pseudo-steady assumption.
 
 **Main result.** At Test 13 the 2D model reproduces the reference centre-to-wall difference within
-+8.0 % (model A); freezing the source at $t^\ast$ costs at most 4.7 %. The stored hydrogen, the
++8.0 % (model A); freezing the source at $`t^\ast`$ costs at most 4.7 %. The stored hydrogen, the
 performance metric, agrees with the reference within 0.4 %. The conclusions below summarise the
 rest; details in [results.md](results.md).
 
@@ -175,12 +175,12 @@ Details: [numerical_methods.md](numerical_methods.md), Section 4.
 
 **Limitations.**
 
-- Pseudo-steady state and source frozen at $t^\ast$: the model gives the peak, not the history.
-- No inlet hot spot: the source is uniform along $z$ and the inlet enthalpy, when kept, is spread
+- Pseudo-steady state and source frozen at $`t^\ast`$: the model gives the peak, not the history.
+- No inlet hot spot: the source is uniform along $`z`$ and the inlet enthalpy, when kept, is spread
   over the volume.
 - Uniform adsorption rate; only the heat of adsorption varies with the loading.
 - No thermal inertia of the steel wall; it explains the 1.8 K at the wall of model B.
-- $\mathrm{Bi}_L$ is assumed ($U_z = U$); there are no end-cap data for this tank.
+- $`\mathrm{Bi}_L`$ is assumed ($`U_z = U`$); there are no end-cap data for this tank.
 - One test case only, and the reference itself carries the uncertainty of its fitted external
   heat-transfer coefficient.
 - Truck-scale numbers are indicative: the tube bundle itself is not simulated.
@@ -189,8 +189,8 @@ Details: [numerical_methods.md](numerical_methods.md), Section 4.
 
 - Steel-wall inertia as a lumped capacity in the boundary condition.
 - A CFD cross-check of the 2D field for a short vessel.
-- Experiments with end-cap temperature data to fix $\mathrm{Bi}_L$.
-- An inlet distribution $g(z)$ to describe the hot spot near the inlet.
+- Experiments with end-cap temperature data to fix $`\mathrm{Bi}_L`$.
+- An inlet distribution $`g(z)`$ to describe the hot spot near the inlet.
 .
 
 **Acknowledgement.** The closed-form adsorption rate (`third_party/dnadt/dnadt.py`, used
